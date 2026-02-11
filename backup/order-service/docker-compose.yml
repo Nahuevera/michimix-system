@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: michimix-postgres
+    environment:
+      POSTGRES_DB: michimix_db
+      POSTGRES_USER: michimix_user
+      POSTGRES_PASSWORD: michimix_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      - ./database/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d
+    networks:
+      - michimix-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U michimix_user -d michimix_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: michimix-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - michimix-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: michimix-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@michimix.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    networks:
+      - michimix-network
+
+networks:
+  michimix-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:

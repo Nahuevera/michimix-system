@@ -1,0 +1,92 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: michimix-postgres-prod
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+    networks:
+      - michimix-network
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    container_name: michimix-redis-prod
+    volumes:
+      - redis_prod_data:/data
+    networks:
+      - michimix-network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+  gateway:
+    build:
+      context: ./services/gateway
+      dockerfile: Dockerfile
+    container_name: michimix-gateway-prod
+    ports:
+      - "80:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    networks:
+      - michimix-network
+    restart: unless-stopped
+    depends_on:
+      - auth-service
+      - order-service
+
+  auth-service:
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    container_name: michimix-auth-prod
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=${REDIS_URL}
+      - JWT_SECRET=${JWT_SECRET}
+    networks:
+      - michimix-network
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - redis
+
+  order-service:
+    build:
+      context: ./services/order-service
+      dockerfile: Dockerfile
+    container_name: michimix-order-prod
+    environment:
+      - NODE_ENV=production
+      - PORT=3002
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=${REDIS_URL}
+    networks:
+      - michimix-network
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - redis
+
+  # ... otros servicios igual
+
+networks:
+  michimix-network:
+    driver: bridge
+
+volumes:
+  postgres_prod_data:
+  redis_prod_data:

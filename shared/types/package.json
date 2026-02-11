@@ -1,0 +1,7 @@
+{
+  "name": "@michimix/types",
+  "version": "1.0.0",
+  "description": "Shared TypeScript types and interfaces",
+  "main": "index.js",
+  "types": "index.d.ts"
+}

@@ -1,0 +1,16 @@
+const express = require('express');
+const router = express.Router();
+const customerController = require('../controllers/customerController');
+const authMiddleware = require('../middleware/authMiddleware');
+
+// Todas las rutas requieren autenticación
+router.use(authMiddleware);
+
+// Rutas de clientes
+router.post('/', customerController.create);
+router.get('/', customerController.list);
+router.get('/search', customerController.search);
+router.get('/:id', customerController.getById);
+router.put('/:id', customerController.update);
+
+module.exports = router;

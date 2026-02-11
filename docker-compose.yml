@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: michimix-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: michimix_db
+      MYSQL_USER: michimix_user
+      MYSQL_PASSWORD: michimix_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init-mysql.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - michimix-network
+    command: --default-authentication-plugin=mysql_native_password
+
+  redis:
+    image: redis:7-alpine
+    container_name: michimix-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - michimix-network
+
+  phpmyadmin:
+    image: phpmyadmin
+    container_name: michimix-phpmyadmin
+    environment:
+      PMA_HOST: mysql
+      PMA_USER: root
+      PMA_PASSWORD: root
+    ports:
+      - "8080:80"
+    networks:
+      - michimix-network
+    depends_on:
+      - mysql
+
+networks:
+  michimix-network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  redis_data:
