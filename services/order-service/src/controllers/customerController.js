@@ -1,4 +1,6 @@
 const Customer = require('../models/Customer');
+const addressService = require('../services/addressService'); // ✅ AGREGAR ESTA LÍNEA
+
 
 class CustomerController {
   async create(req, res) {
@@ -143,6 +145,95 @@ class CustomerController {
     } catch (error) {
       console.error('❌ Error updating customer:', error);
       res.status(500).json({ error: error.message });
+    }
+  }
+  async autocompleteAddress(req, res) {
+    try {
+      const { input } = req.query;
+
+      if (!input || input.trim().length < 3) {
+        return res.status(400).json({ 
+          error: 'Ingrese al menos 3 caracteres' 
+        });
+      }
+
+      console.log(`🔍 Autocomplete request: "${input}"`);
+
+      const suggestions = await addressService.autocomplete(input.trim());
+
+      res.json({
+        success: true,
+        suggestions,
+        count: suggestions.length
+      });
+
+    } catch (error) {
+      console.error('❌ Error en autocomplete:', error);
+      res.status(500).json({ 
+        success: false,
+        error: error.message 
+      });
+    }
+  }
+
+  // ✅ NUEVO: Obtener detalles de dirección
+async getAddressDetails(req, res) {
+  try {
+    const { place_id, coordinates } = req.query;
+
+    if (!place_id) {
+      return res.status(400).json({ 
+        error: 'place_id es requerido' 
+      });
+    }
+
+    console.log(`📍 Address details request: ${place_id}`);
+
+    // coordinates es opcional (solo para Nominatim fallback)
+    const coords = coordinates ? coordinates.split(',').map(parseFloat) : null;
+    
+    const details = await addressService.getPlaceDetails(place_id, coords);
+
+    res.json({
+      success: true,
+      address: details
+    });
+
+  } catch (error) {
+    console.error('❌ Error obteniendo detalles:', error);
+    res.status(500).json({ 
+      success: false,
+      error: error.message 
+    });
+  }
+}
+
+  // ✅ NUEVO: Validar dirección
+  async validateAddress(req, res) {
+    try {
+      const { address } = req.body;
+
+      if (!address) {
+        return res.status(400).json({ 
+          error: 'Dirección es requerida' 
+        });
+      }
+
+      console.log(`✓ Validating address: "${address}"`);
+
+      const validation = await addressService.validateAddress(address);
+
+      res.json({
+        success: validation.valid,
+        ...validation
+      });
+
+    } catch (error) {
+      console.error('❌ Error validando dirección:', error);
+      res.status(500).json({ 
+        success: false,
+        error: error.message 
+      });
     }
   }
 }

@@ -5,16 +5,39 @@
   "private": true,
   "workspaces": [
     "services/*",
-    "frontend/*",
+    "frontend",
     "shared/*"
   ],
   "scripts": {
-    "dev": "docker-compose up",
-    "dev:build": "docker-compose up --build",
-    "down": "docker-compose down",
-    "logs": "docker-compose logs -f",
-    "test": "npm run test --workspaces",
-    "lint": "npm run lint --workspaces",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f",
+    "docker:build": "docker-compose up --build -d",
+    
+    "dev:all": "npm run docker:up && timeout 5 && npm run dev:local",
+    
+    "dev:local": "concurrently -n \"AUTH,FACTORY,GATEWAY,INVENTORY,LOGISTICS,NOTIF,ORDER,PROD,REMITO,STOCK,USER,FRONT\" -c \"cyan.bold,magenta.bold,yellow.bold,green.bold,blue.bold,red.bold,gray.bold,white.bold,bgBlue.bold,bgGreen.bold,bgYellow.bold,bgMagenta.bold\" \"npm run dev -w services/auth-service\" \"npm run dev -w services/factory-service\" \"npm run dev -w services/gateway\" \"npm run dev -w services/inventory-service\" \"npm run dev -w services/logistics-service\" \"npm run dev -w services/notification-service\" \"npm run dev -w services/order-service\" \"npm run dev -w services/production-service\" \"npm run dev -w services/remito-service\" \"npm run dev -w services/stock-service\" \"npm run dev -w services/user-service\" \"npm run dev -w frontend\"",
+    
+    "dev:services": "concurrently -n \"AUTH,FACTORY,GATEWAY,INVENTORY,LOGISTICS,NOTIF,ORDER,PROD,REMITO,STOCK,USER\" -c \"cyan.bold,magenta.bold,yellow.bold,green.bold,blue.bold,red.bold,gray.bold,white.bold,bgBlue.bold,bgGreen.bold,bgYellow.bold\" \"npm run dev -w services/auth-service\" \"npm run dev -w services/factory-service\" \"npm run dev -w services/gateway\" \"npm run dev -w services/inventory-service\" \"npm run dev -w services/logistics-service\" \"npm run dev -w services/notification-service\" \"npm run dev -w services/order-service\" \"npm run dev -w services/production-service\" \"npm run dev -w services/remito-service\" \"npm run dev -w services/stock-service\" \"npm run dev -w services/user-service\"",
+    
+    "dev:frontend": "npm run dev -w frontend",
+    
+    "dev:auth": "npm run dev -w services/auth-service",
+    "dev:factory": "npm run dev -w services/factory-service",
+    "dev:gateway": "npm run dev -w services/gateway",
+    "dev:inventory": "npm run dev -w services/inventory-service",
+    "dev:logistics": "npm run dev -w services/logistics-service",
+    "dev:notification": "npm run dev -w services/notification-service",
+    "dev:order": "npm run dev -w services/order-service",
+    "dev:production": "npm run dev -w services/production-service",
+    "dev:remito": "npm run dev -w services/remito-service",
+    "dev:stock": "npm run dev -w services/stock-service",
+    "dev:user": "npm run dev -w services/user-service",
+    
+    "install:all": "npm install --workspaces --include-workspace-root",
+    "clean": "npm run clean --workspaces --if-present && rm -rf node_modules",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
     "migrate": "npm run migrate --workspace=services/order-service",
     "setup:services": "./scripts/setup-services.sh",
     "setup:shared": "./scripts/setup-shared.sh"
@@ -31,7 +54,7 @@
     "microservices",
     "nodejs",
     "react",
-    "postgresql",
+    "mysql",
     "redis"
   ],
   "author": "MichiMix Team",

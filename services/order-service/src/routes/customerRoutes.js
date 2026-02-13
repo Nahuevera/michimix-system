@@ -3,6 +3,12 @@ const router = express.Router();
 const customerController = require('../controllers/customerController');
 const authMiddleware = require('../middleware/authMiddleware');
 
+// ✅  - Deben ir ANTES de las rutas con :id
+router.get('/address/autocomplete', customerController.autocompleteAddress);
+router.get('/address/details', customerController.getAddressDetails);
+router.post('/address/validate', customerController.validateAddress);
+
+
 // Todas las rutas requieren autenticación
 router.use(authMiddleware);
 

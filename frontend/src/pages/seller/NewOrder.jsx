@@ -2,9 +2,11 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ShoppingCart, Plus, Trash2, Search, User, Package, DollarSign,
-  FileText, ArrowLeft, Check, AlertCircle, Minus, X, Mail, Phone, MapPin, UserPlus
+  FileText, ArrowLeft, Check, AlertCircle, Minus, X, Mail, Phone, MapPin, UserPlus,
+  CheckCircle
 } from 'lucide-react';
 import { orderService, inventoryService } from '../../services/api';
+import AddressAutocomplete from '../../components/AddressAutocomplete';
 
 const NewOrder = () => {
   const navigate = useNavigate();
@@ -17,6 +19,8 @@ const NewOrder = () => {
   const [showProductModal, setShowProductModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [showCreateCustomerModal, setShowCreateCustomerModal] = useState(false);
+  const [toast, setToast] = useState(null); 
+
 
   const [newCustomerData, setNewCustomerData] = useState({
     name: '', phone: '', email: '', address: '', city: '', province: '', postal_code: '', notes: ''
@@ -25,7 +29,7 @@ const NewOrder = () => {
 
   const [orderData, setOrderData] = useState({
     customer: null, items: [], notes: '', shipping_address: '', customer_type: 'TIENDA',
-    include_tax: true, apply_discount: false, discount_percentage: 0
+    include_tax: false, apply_discount: false, discount_percentage: 0
   });
 
   const [validation, setValidation] = useState({
@@ -43,6 +47,11 @@ const NewOrder = () => {
     const isValid = hasCustomer && hasItems;
     setValidation({ hasCustomer, hasItems, isValid });
   }, [orderData.customer, orderData.items]);
+
+    const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   const loadCustomers = async () => {
     try {
@@ -87,7 +96,7 @@ const NewOrder = () => {
     e.preventDefault();
     if (!validateCustomerForm()) return;
 
-    try {
+ try {
       setLoading(true);
       const response = await orderService.createCustomer(newCustomerData);
       const newCustomer = response.customer || response;
@@ -95,14 +104,18 @@ const NewOrder = () => {
       await loadCustomers();
       setShowCreateCustomerModal(false);
       setNewCustomerData({ name: '', phone: '', email: '', address: '', city: '', province: '', postal_code: '', notes: '' });
-      alert('✅ Cliente creado exitosamente');
+      
+      // ✅ CAMBIADO: De alert a toast
+      showToast('Cliente creado exitosamente', 'success');
     } catch (error) {
       console.error('Error creating customer:', error);
-      alert('❌ Error al crear cliente: ' + (error.response?.data?.error || 'Error desconocido'));
+      // ✅ CAMBIADO: De alert a toast
+      showToast(error.response?.data?.error || 'Error al crear cliente', 'error');
     } finally {
       setLoading(false);
     }
   };
+
 
   const handleAddProduct = (product) => {
     const existingItem = orderData.items.find(item => item.product_id === product.id);
@@ -130,7 +143,8 @@ const NewOrder = () => {
     if (newQuantity < 1) return;
     const item = orderData.items.find(i => i.product_id === productId);
     if (item && newQuantity > item.stock_available) {
-      alert(`Stock disponible: ${item.stock_available} unidades`);
+      // ✅ CAMBIADO: De alert a toast
+      showToast(`Stock disponible: ${item.stock_available} unidades`, 'error');
       return;
     }
     
@@ -179,12 +193,17 @@ const NewOrder = () => {
         discount_percentage: orderData.discount_percentage
       };
 
-      await orderService.createOrder(orderPayload);
-      alert('✅ Orden creada exitosamente');
-      navigate('/seller/orders');
+     await orderService.createOrder(orderPayload);
+      
+      // ✅ CAMBIADO: De alert a toast con navegación después del toast
+      showToast('Orden creada exitosamente', 'success');
+      setTimeout(() => {
+        navigate('/seller/orders');
+      }, 1000); // Esperar 1 segundo para que se vea el toast
     } catch (error) {
       console.error('Error creating order:', error);
-      alert('❌ Error al crear la orden: ' + (error.response?.data?.error || 'Error desconocido'));
+      // ✅ CAMBIADO: De alert a toast
+      showToast(error.response?.data?.error || 'Error al crear la orden', 'error');
     } finally {
       setLoading(false);
     }
@@ -203,8 +222,23 @@ const NewOrder = () => {
     )
   );
 
-  return (
+return (
     <div className="p-8 max-w-7xl mx-auto">
+      {/* ✅ NUEVO: Toast Notification */}
+      {toast && (
+        <div className={`fixed bottom-6 right-6 ${
+          toast.type === 'success' 
+            ? 'bg-gradient-to-r from-green-500 to-green-600' 
+            : 'bg-gradient-to-r from-red-500 to-red-600'
+        } text-white px-6 py-4 rounded-xl shadow-2xl flex items-center space-x-3 z-50 animate-slide-in`}>
+          {toast.type === 'success' ? <CheckCircle size={24} /> : <AlertCircle size={24} />}
+          <span className="font-medium">{toast.message}</span>
+          <button onClick={() => setToast(null)} className="p-1 hover:bg-white/20 rounded-lg transition-colors">
+            <X size={20} />
+          </button>
+        </div>
+      )}
+
       <div className="mb-8 flex items-center justify-between">
         <div className="flex items-center space-x-4">
           <button onClick={() => navigate('/seller')} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
@@ -221,7 +255,7 @@ const NewOrder = () => {
             {validation.hasCustomer ? <Check size={16} /> : <div className="w-4 h-4 border-2 border-current rounded-full" />}
             <span className="text-sm font-medium">Cliente</span>
           </div>
-          <div className="w-8 h-0.5 bg-gray-300" />
+   <div className="w-8 h-0.5 bg-gray-300" />
           <div className={`flex items-center space-x-2 ${validation.hasItems ? 'text-green-600' : 'text-gray-400'}`}>
             {validation.hasItems ? <Check size={16} /> : <div className="w-4 h-4 border-2 border-current rounded-full" />}
             <span className="text-sm font-medium">Productos</span>
@@ -527,190 +561,286 @@ const NewOrder = () => {
       </div>
 
       {/* MODAL SELECCIONAR CLIENTE */}
-      {showCustomerModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[80vh] overflow-hidden">
-            <div className="p-6 border-b bg-gradient-to-r from-blue-50 to-white">
-              <div className="flex justify-between items-center mb-4">
-                <div>
-                  <h3 className="text-xl font-bold">Seleccionar Cliente</h3>
-                  <p className="text-sm text-gray-600 mt-1">Elige un cliente o crea uno nuevo</p>
-                </div>
-                <button onClick={() => { setShowCustomerModal(false); setSearchCustomer(''); }} className="text-gray-400 hover:text-gray-600">
-                  <X size={24} />
-                </button>
-              </div>
-
-              <div className="flex space-x-3">
-                <div className="relative flex-1">
-                  <input type="text" value={searchCustomer} onChange={(e) => setSearchCustomer(e.target.value)}
-                    placeholder="Buscar..." className="w-full pl-10 pr-4 py-2 border rounded-lg" autoFocus />
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                </div>
-
-                <button onClick={handleOpenCreateCustomer}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center space-x-2 whitespace-nowrap">
-                  <UserPlus size={18} />
-                  <span>Nuevo</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="p-6 overflow-y-auto max-h-[calc(80vh-220px)]">
-              {filteredCustomers.length === 0 ? (
-                <div className="text-center py-12">
-                  <User className="mx-auto text-gray-400 mb-3" size={48} />
-                  <p className="text-gray-600 font-medium mb-2">No se encontraron clientes</p>
-                  <button onClick={handleOpenCreateCustomer} className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-                    Crear Primer Cliente
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {filteredCustomers.map((customer) => (
-                    <button key={customer.id} onClick={() => handleSelectCustomer(customer)}
-                      className="w-full p-4 text-left hover:bg-blue-50 rounded-lg border-2 border-gray-200 hover:border-blue-300">
-                      <p className="font-semibold text-gray-900">{customer.name}</p>
-                      <div className="mt-1 space-y-1">
-                        {customer.email && <p className="text-sm text-gray-600 flex items-center"><Mail size={12} className="mr-2" />{customer.email}</p>}
-                        {customer.phone && <p className="text-sm text-gray-600 flex items-center"><Phone size={12} className="mr-2" />{customer.phone}</p>}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+{/* MODAL SELECCIONAR CLIENTE */}
+{showCustomerModal && (
+  <div 
+    className="fixed inset-0 flex items-center justify-center p-4 z-50"
+    style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+    onClick={() => { setShowCustomerModal(false); setSearchCustomer(''); }}
+  >
+    <div 
+      className="bg-white rounded-2xl max-w-2xl w-full max-h-[80vh] overflow-hidden shadow-2xl"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="p-6 border-b bg-gradient-to-r from-blue-500 to-purple-600 text-white">
+        <div className="flex justify-between items-center mb-4">
+          <div>
+            <h3 className="text-2xl font-bold">Seleccionar Cliente</h3>
+            <p className="text-sm text-blue-100 mt-1">Elige un cliente o crea uno nuevo</p>
           </div>
+          <button 
+            onClick={() => { setShowCustomerModal(false); setSearchCustomer(''); }} 
+            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          >
+            <X size={24} />
+          </button>
         </div>
-      )}
+
+        <div className="flex space-x-3">
+          <div className="relative flex-1">
+            <input 
+              type="text" 
+              value={searchCustomer} 
+              onChange={(e) => setSearchCustomer(e.target.value)}
+              placeholder="Buscar..." 
+              className="w-full pl-10 pr-4 py-2.5 border-2 border-white/20 bg-white/10 text-white placeholder-white/60 rounded-xl focus:outline-none focus:ring-2 focus:ring-white/50" 
+              autoFocus 
+            />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/60" size={20} />
+          </div>
+
+          <button 
+            onClick={handleOpenCreateCustomer}
+            className="px-6 py-2.5 bg-white hover:bg-blue-50 text-blue-600 rounded-xl font-semibold flex items-center space-x-2 whitespace-nowrap transition-all shadow-lg"
+          >
+            <UserPlus size={18} />
+            <span>Nuevo</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="p-6 overflow-y-auto max-h-[calc(80vh-220px)]">
+        {filteredCustomers.length === 0 ? (
+          <div className="text-center py-12">
+            <User className="mx-auto text-gray-300 mb-3" size={48} />
+            <p className="text-gray-600 font-medium mb-2">No se encontraron clientes</p>
+            <button 
+              onClick={handleOpenCreateCustomer} 
+              className="mt-4 px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl font-medium shadow-lg"
+            >
+              Crear Primer Cliente
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {filteredCustomers.map((customer) => (
+              <button 
+                key={customer.id} 
+                onClick={() => handleSelectCustomer(customer)}
+                className="w-full p-5 text-left hover:bg-blue-50 rounded-xl border-2 border-gray-200 hover:border-blue-300 transition-all"
+              >
+                <p className="font-semibold text-gray-900 text-lg mb-2">{customer.name}</p>
+                <div className="space-y-1">
+                  {customer.email && (
+                    <p className="text-sm text-gray-600 flex items-center">
+                      <Mail size={14} className="mr-2 text-gray-400" />
+                      {customer.email}
+                    </p>
+                  )}
+                  {customer.phone && (
+                    <p className="text-sm text-gray-600 flex items-center">
+                      <Phone size={14} className="mr-2 text-gray-400" />
+                      {customer.phone}
+                    </p>
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  </div>
+)}
 
       {/* MODAL CREAR CLIENTE */}
-      {showCreateCustomerModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b bg-gradient-to-r from-green-50 to-white sticky top-0">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="text-2xl font-bold text-gray-900 flex items-center">
-                    <UserPlus className="mr-2 text-green-600" size={28} />
-                    Crear Nuevo Cliente
-                  </h3>
-                  <p className="text-sm text-gray-600 mt-1">Complete los datos del cliente</p>
-                </div>
-                <button onClick={() => { setShowCreateCustomerModal(false); setCustomerErrors({}); }}
-                  className="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg">
-                  <X size={24} />
-                </button>
+{/* MODAL CREAR CLIENTE */}
+{showCreateCustomerModal && (
+  <div 
+    className="fixed inset-0 flex items-center justify-center p-4 z-50"
+    style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+    onClick={() => { setShowCreateCustomerModal(false); setCustomerErrors({}); }}
+  >
+    <div 
+      className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl transform transition-all"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="p-6 border-b bg-gradient-to-r from-green-500 to-green-600 text-white sticky top-0">
+        <div className="flex justify-between items-start">
+          <div>
+            <h3 className="text-2xl font-bold flex items-center mb-2">
+              <UserPlus className="mr-2" size={28} />
+              Crear Nuevo Cliente
+            </h3>
+            <p className="text-sm text-green-100">Complete los datos del cliente</p>
+          </div>
+          <button 
+            onClick={() => { setShowCreateCustomerModal(false); setCustomerErrors({}); }}
+            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          >
+            <X size={24} />
+          </button>
+        </div>
+      </div>
+
+      <form onSubmit={handleCreateCustomer} className="p-6 overflow-y-auto max-h-[calc(90vh-180px)]">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="md:col-span-2">
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              Nombre Completo <span className="text-red-500">*</span>
+            </label>
+            <input 
+              type="text" 
+              value={newCustomerData.name}
+              onChange={(e) => setNewCustomerData({ ...newCustomerData, name: e.target.value })}
+              className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 ${customerErrors.name ? 'border-red-500' : 'border-gray-200'}`}
+              placeholder="Ej: Juan Pérez" 
+            />
+            {customerErrors.name && <p className="text-xs text-red-600 mt-1 font-medium">{customerErrors.name}</p>}
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Teléfono</label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Phone className="h-5 w-5 text-gray-400" />
               </div>
+              <input 
+                type="tel" 
+                value={newCustomerData.phone}
+                onChange={(e) => setNewCustomerData({ ...newCustomerData, phone: e.target.value })}
+                className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500" 
+                placeholder="1234567890" 
+              />
             </div>
+          </div>
 
-            <form onSubmit={handleCreateCustomer} className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Nombre Completo *</label>
-                  <input type="text" value={newCustomerData.name}
-                    onChange={(e) => setNewCustomerData({ ...newCustomerData, name: e.target.value })}
-                    className={`w-full px-3 py-2 border rounded-lg ${customerErrors.name ? 'border-red-500' : ''}`}
-                    placeholder="Ej: Juan Pérez" />
-                  {customerErrors.name && <p className="text-xs text-red-600 mt-1">{customerErrors.name}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Teléfono</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Phone className="h-5 w-5 text-gray-400" />
-                    </div>
-                    <input type="tel" value={newCustomerData.phone}
-                      onChange={(e) => setNewCustomerData({ ...newCustomerData, phone: e.target.value })}
-                      className="w-full pl-10 pr-4 py-2 border rounded-lg" placeholder="1234567890" />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Mail className="h-5 w-5 text-gray-400" />
-                    </div>
-                    <input type="email" value={newCustomerData.email}
-                      onChange={(e) => setNewCustomerData({ ...newCustomerData, email: e.target.value })}
-                      className={`w-full pl-10 pr-4 py-2 border rounded-lg ${customerErrors.email ? 'border-red-500' : ''}`}
-                      placeholder="cliente@example.com" />
-                  </div>
-                  {customerErrors.email && <p className="text-xs text-red-600 mt-1">{customerErrors.email}</p>}
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Dirección</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <MapPin className="h-5 w-5 text-gray-400" />
-                    </div>
-                    <input type="text" value={newCustomerData.address}
-                      onChange={(e) => setNewCustomerData({ ...newCustomerData, address: e.target.value })}
-                      className="w-full pl-10 pr-4 py-2 border rounded-lg" placeholder="Calle 123, Número 456" />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Ciudad</label>
-                  <input type="text" value={newCustomerData.city}
-                    onChange={(e) => setNewCustomerData({ ...newCustomerData, city: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-lg" placeholder="La Plata" />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Provincia</label>
-                  <input type="text" value={newCustomerData.province}
-                    onChange={(e) => setNewCustomerData({ ...newCustomerData, province: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-lg" placeholder="Buenos Aires" />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Código Postal</label>
-                  <input type="text" value={newCustomerData.postal_code}
-                    onChange={(e) => setNewCustomerData({ ...newCustomerData, postal_code: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-lg" placeholder="1900" />
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Notas (Opcional)</label>
-                  <textarea value={newCustomerData.notes}
-                    onChange={(e) => setNewCustomerData({ ...newCustomerData, notes: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-lg" rows="3" placeholder="Notas adicionales..." />
-                </div>
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Email</label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Mail className="h-5 w-5 text-gray-400" />
               </div>
+              <input 
+                type="email" 
+                value={newCustomerData.email}
+                onChange={(e) => setNewCustomerData({ ...newCustomerData, email: e.target.value })}
+                className={`w-full pl-10 pr-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 ${customerErrors.email ? 'border-red-500' : 'border-gray-200'}`}
+                placeholder="cliente@example.com" 
+              />
+            </div>
+            {customerErrors.email && <p className="text-xs text-red-600 mt-1 font-medium">{customerErrors.email}</p>}
+          </div>
 
-              <div className="flex justify-end space-x-3 pt-6 border-t mt-6">
-                <button type="button" onClick={() => { setShowCreateCustomerModal(false); setShowCustomerModal(true); }}
-                  className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300" disabled={loading}>
-                  Volver
-                </button>
-                <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center space-x-2"
-                  disabled={loading}>
-                  {loading ? (
-                    <>
-                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                      <span>Creando...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check size={18} />
-                      <span>Crear y Seleccionar</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+          <div className="md:col-span-2">
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              Dirección <span className="text-xs text-gray-500">(comienza a escribir para autocompletar)</span>
+            </label>
+            <AddressAutocomplete
+              value={newCustomerData.address}
+              onChange={(value) => setNewCustomerData({ ...newCustomerData, address: value })}
+              onAddressSelect={(addressData) => {
+                setNewCustomerData({
+                  ...newCustomerData,
+                  address: addressData.formatted_address,
+                  city: addressData.city,
+                  province: addressData.province,
+                  postal_code: addressData.postal_code
+                });
+              }}
+              placeholder="Ej: Av. Corrientes 1234, CABA"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Ciudad</label>
+            <input 
+              type="text" 
+              value={newCustomerData.city}
+              readOnly
+              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl bg-gray-50 cursor-not-allowed" 
+              placeholder="Se autocompletará" 
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Provincia</label>
+            <input 
+              type="text" 
+              value={newCustomerData.province}
+              readOnly
+              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl bg-gray-50 cursor-not-allowed" 
+              placeholder="Se autocompletará" 
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Código Postal</label>
+            <input 
+              type="text" 
+              value={newCustomerData.postal_code}
+              readOnly
+              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl bg-gray-50 cursor-not-allowed" 
+              placeholder="Se autocompletará" 
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Notas (Opcional)</label>
+            <textarea 
+              value={newCustomerData.notes}
+              onChange={(e) => setNewCustomerData({ ...newCustomerData, notes: e.target.value })}
+              className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500" 
+              rows="3" 
+              placeholder="Notas adicionales..." 
+            />
           </div>
         </div>
-      )}
+
+        <div className="flex space-x-3 pt-6 mt-6 border-t-2 border-gray-100">
+          <button 
+            type="button" 
+            onClick={() => { setShowCreateCustomerModal(false); setShowCustomerModal(true); }}
+            className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-all" 
+            disabled={loading}
+          >
+            Volver
+          </button>
+          <button 
+            type="submit" 
+            className="flex-1 px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-xl font-semibold shadow-lg disabled:opacity-50 transition-all"
+            disabled={loading}
+          >
+            {loading ? (
+              <span className="flex items-center justify-center space-x-2">
+                <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+                <span>Creando...</span>
+              </span>
+            ) : (
+              <span className="flex items-center justify-center space-x-2">
+                <Check size={18} />
+                <span>Crear y Seleccionar</span>
+              </span>
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+)}
 
       {/* MODAL SELECCIONAR PRODUCTO */}
-      {showProductModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-5xl w-full max-h-[85vh] overflow-hidden">
+{/* MODAL SELECCIONAR PRODUCTO */}
+{showProductModal && (
+  <div 
+    className="fixed inset-0 flex items-center justify-center p-4 z-50"
+    style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+    onClick={() => { setShowProductModal(false); setSearchProduct(''); }}
+  >
+    <div 
+      className="bg-white rounded-2xl max-w-5xl w-full max-h-[85vh] overflow-hidden shadow-2xl"
+      onClick={(e) => e.stopPropagation()}
+    >
             <div className="p-6 border-b bg-gradient-to-r from-blue-50 to-white">
               <div className="flex justify-between items-center mb-4">
                 <div>
@@ -791,62 +921,75 @@ const NewOrder = () => {
         </div>
       )}
 
-      {/* MODAL CONFIRMACIÓN */}
-      {showConfirmModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <div className="text-center mb-6">
-              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <AlertCircle className="text-blue-600" size={32} />
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-2">Confirmar Orden</h3>
-              <p className="text-gray-600">¿Estás seguro de crear esta orden?</p>
-            </div>
+{/* MODAL CONFIRMACIÓN */}
+{showConfirmModal && (
+  <div 
+    className="fixed inset-0 flex items-center justify-center p-4 z-50"
+    style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+    onClick={() => setShowConfirmModal(false)}
+  >
+    <div 
+      className="bg-white rounded-2xl max-w-md w-full shadow-2xl transform transition-all"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="p-8 text-center">
+        <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
+          <AlertCircle className="text-blue-600" size={32} />
+        </div>
+        <h3 className="text-2xl font-bold text-gray-900 mb-3">Confirmar Orden</h3>
+        <p className="text-gray-600 mb-6">¿Estás seguro de crear esta orden?</p>
 
-            <div className="bg-gray-50 rounded-lg p-4 mb-6 space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Cliente:</span>
-                <span className="font-semibold">{orderData.customer?.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Productos:</span>
-                <span className="font-semibold">{orderData.items.length}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Unidades:</span>
-                <span className="font-semibold">{orderData.items.reduce((sum, item) => sum + item.quantity, 0)}</span>
-              </div>
-              {orderData.apply_discount && orderData.discount_percentage > 0 && (
-                <div className="flex justify-between text-purple-600">
-                  <span>Descuento ({orderData.discount_percentage}%):</span>
-                  <span className="font-semibold">-${calculateDiscount().toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
-                </div>
-              )}
-              {orderData.include_tax && (
-                <div className="flex justify-between">
-                  <span className="text-gray-600">IVA (21%):</span>
-                  <span className="font-semibold">${calculateTax().toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
-                </div>
-              )}
-              <div className="flex justify-between pt-2 border-t">
-                <span className="text-gray-900 font-semibold">Total:</span>
-                <span className="text-green-600 font-bold text-lg">
-                  ${calculateTotal().toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                </span>
-              </div>
+        <div className="bg-gradient-to-br from-gray-50 to-blue-50 rounded-xl p-5 mb-6 space-y-3 text-sm border-2 border-gray-200">
+          <div className="flex justify-between">
+            <span className="text-gray-600">Cliente:</span>
+            <span className="font-semibold text-gray-900">{orderData.customer?.name}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-600">Productos:</span>
+            <span className="font-semibold text-gray-900">{orderData.items.length}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-600">Unidades:</span>
+            <span className="font-semibold text-gray-900">{orderData.items.reduce((sum, item) => sum + item.quantity, 0)}</span>
+          </div>
+          {orderData.apply_discount && orderData.discount_percentage > 0 && (
+            <div className="flex justify-between text-purple-600">
+              <span>Descuento ({orderData.discount_percentage}%):</span>
+              <span className="font-semibold">-${calculateDiscount().toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
             </div>
-
-            <div className="flex space-x-3">
-              <button onClick={() => setShowConfirmModal(false)} className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300">
-                Cancelar
-              </button>
-              <button onClick={confirmSubmit} className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-                Confirmar y Crear
-              </button>
+          )}
+          {orderData.include_tax && (
+            <div className="flex justify-between">
+              <span className="text-gray-600">IVA (21%):</span>
+              <span className="font-semibold text-gray-900">${calculateTax().toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
             </div>
+          )}
+          <div className="flex justify-between pt-3 border-t-2 border-gray-300">
+            <span className="text-gray-900 font-bold text-lg">Total:</span>
+            <span className="text-green-600 font-bold text-xl">
+              ${calculateTotal().toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+            </span>
           </div>
         </div>
-      )}
+
+        <div className="flex space-x-3">
+          <button 
+            onClick={() => setShowConfirmModal(false)} 
+            className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-all"
+          >
+            Cancelar
+          </button>
+          <button 
+            onClick={confirmSubmit} 
+            className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-xl font-semibold shadow-lg transition-all"
+          >
+            Confirmar y Crear
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 };

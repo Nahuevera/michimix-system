@@ -664,6 +664,7 @@ const Customers = () => {
 };
 
 // Customer Modal Component
+// Customer Modal Component
 const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
   const [formData, setFormData] = useState({
     name: customer?.name || '',
@@ -721,29 +722,45 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
   const title = mode === 'create' ? 'Nuevo Cliente' : mode === 'edit' ? 'Editar Cliente' : 'Detalles del Cliente';
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden shadow-2xl">
+    <div 
+      className="fixed inset-0 flex items-center justify-center p-4 z-50"
+      style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+      onClick={onClose}
+    >
+      <div 
+        className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden shadow-2xl transform transition-all"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="bg-gradient-to-r from-indigo-500 to-purple-600 p-6 text-white">
           <div className="flex justify-between items-start">
             <div>
               <h2 className="text-3xl font-bold mb-2">{title}</h2>
               {isViewMode && customer && (
-                <p className="text-indigo-100">
-                  Registrado el {new Date(customer.created_at).toLocaleDateString('es-AR')}
+                <p className="text-indigo-100 text-sm">
+                  Registrado el {new Date(customer.created_at).toLocaleDateString('es-AR', {
+                    day: '2-digit',
+                    month: 'long',
+                    year: 'numeric'
+                  })}
                 </p>
               )}
             </div>
-            <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition-colors">
+            <button 
+              onClick={onClose} 
+              className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+            >
               <X size={24} />
             </button>
           </div>
         </div>
 
-        <div className="overflow-y-auto max-h-[calc(90vh-120px)] p-6">
+        {/* Content */}
+        <div className="overflow-y-auto max-h-[calc(90vh-180px)] p-6">
           {error && (
-            <div className="mb-6 p-4 bg-red-50 border-2 border-red-200 rounded-xl text-sm text-red-800 font-medium">
-              {error}
+            <div className="mb-6 p-4 bg-red-50 border-2 border-red-200 rounded-xl flex items-center space-x-3">
+              <AlertCircle className="text-red-600 flex-shrink-0" size={20} />
+              <span className="text-sm text-red-800 font-medium">{error}</span>
             </div>
           )}
 
@@ -751,37 +768,37 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
             /* View Mode */
             <div className="space-y-6">
               {/* Customer Info Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="p-4 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl border-2 border-indigo-100">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-5 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl border-2 border-indigo-200">
                   <label className="text-sm font-semibold text-gray-600 block mb-2">Nombre</label>
-                  <p className="text-gray-900 font-medium text-lg">{customer.name}</p>
+                  <p className="text-gray-900 font-semibold text-lg">{customer.name}</p>
                 </div>
-                <div className="p-4 bg-gray-50 rounded-xl border-2 border-gray-100">
+                <div className="p-5 bg-white rounded-xl border-2 border-gray-200">
                   <label className="text-sm font-semibold text-gray-600 block mb-2">Email</label>
                   <p className="text-gray-900">{customer.email || '-'}</p>
                 </div>
-                <div className="p-4 bg-gray-50 rounded-xl border-2 border-gray-100">
+                <div className="p-5 bg-white rounded-xl border-2 border-gray-200">
                   <label className="text-sm font-semibold text-gray-600 block mb-2">Teléfono</label>
                   <p className="text-gray-900">{customer.phone || '-'}</p>
                 </div>
-                <div className="p-4 bg-gray-50 rounded-xl border-2 border-gray-100">
+                <div className="p-5 bg-white rounded-xl border-2 border-gray-200">
                   <label className="text-sm font-semibold text-gray-600 block mb-2">Ciudad</label>
                   <p className="text-gray-900">{customer.city || '-'}</p>
                 </div>
-                <div className="p-4 bg-gray-50 rounded-xl border-2 border-gray-100">
+                <div className="p-5 bg-white rounded-xl border-2 border-gray-200">
                   <label className="text-sm font-semibold text-gray-600 block mb-2">Provincia</label>
                   <p className="text-gray-900">{customer.province || '-'}</p>
                 </div>
-                <div className="p-4 bg-gray-50 rounded-xl border-2 border-gray-100">
+                <div className="p-5 bg-white rounded-xl border-2 border-gray-200">
                   <label className="text-sm font-semibold text-gray-600 block mb-2">Código Postal</label>
                   <p className="text-gray-900">{customer.postal_code || '-'}</p>
                 </div>
-                <div className="md:col-span-2 p-4 bg-gray-50 rounded-xl border-2 border-gray-100">
+                <div className="md:col-span-2 p-5 bg-white rounded-xl border-2 border-gray-200">
                   <label className="text-sm font-semibold text-gray-600 block mb-2">Dirección</label>
                   <p className="text-gray-900">{customer.address || '-'}</p>
                 </div>
                 {customer.notes && (
-                  <div className="md:col-span-2 p-4 bg-blue-50 rounded-xl border-2 border-blue-100">
+                  <div className="md:col-span-2 p-5 bg-blue-50 rounded-xl border-2 border-blue-200">
                     <label className="text-sm font-semibold text-gray-600 block mb-2">Notas</label>
                     <p className="text-gray-900 italic">"{customer.notes}"</p>
                   </div>
@@ -789,7 +806,7 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
               </div>
 
               {/* Orders History */}
-              <div className="border-t-2 pt-6">
+              <div className="border-t-2 border-gray-200 pt-6">
                 <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center space-x-2">
                   <ShoppingBag className="text-indigo-500" size={24} />
                   <span>Historial de Órdenes ({customerOrders.length})</span>
@@ -797,29 +814,33 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
                 {loadingOrders ? (
                   <div className="text-center py-8">
                     <div className="animate-spin rounded-full h-8 w-8 border-2 border-indigo-600 border-t-transparent mx-auto"></div>
+                    <p className="text-sm text-gray-600 mt-2">Cargando órdenes...</p>
                   </div>
                 ) : customerOrders.length === 0 ? (
-                  <div className="text-center py-12 bg-gray-50 rounded-xl">
+                  <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-gray-200">
                     <FileText className="mx-auto text-gray-300 mb-3" size={48} />
                     <p className="text-gray-500">No hay órdenes registradas</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
                     {customerOrders.map((order) => (
-                      <div key={order.id} className="p-4 bg-white border-2 border-gray-100 rounded-xl hover:border-indigo-200 transition-colors">
+                      <div 
+                        key={order.id} 
+                        className="p-5 bg-white border-2 border-gray-200 rounded-xl hover:border-indigo-300 transition-colors"
+                      >
                         <div className="flex justify-between items-start">
-                          <div>
+                          <div className="flex-1">
                             <p className="font-semibold text-gray-900 mb-1">{order.order_number}</p>
-                            <p className="text-sm text-gray-600 flex items-center space-x-1">
-                              <Calendar size={12} />
+                            <div className="flex items-center space-x-2 text-sm text-gray-600">
+                              <Calendar size={14} />
                               <span>{new Date(order.created_at).toLocaleDateString('es-AR')}</span>
-                            </p>
+                            </div>
                           </div>
-                          <div className="text-right">
-                            <p className="font-bold text-lg bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-1">
+                          <div className="text-right ml-4">
+                            <p className="text-xl font-bold text-indigo-600 mb-1">
                               ${parseFloat(order.total).toLocaleString('es-AR')}
                             </p>
-                            <span className={`text-xs px-3 py-1 rounded-full font-bold ${
+                            <span className={`text-xs px-3 py-1.5 rounded-full font-bold ${
                               order.status === 'ENTREGADO' ? 'bg-green-500 text-white' :
                               order.status === 'PENDIENTE' ? 'bg-yellow-500 text-white' :
                               'bg-blue-500 text-white'
@@ -928,21 +949,28 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
                 </div>
               </div>
 
-              <div className="flex space-x-3 pt-4">
+              <div className="flex space-x-3 pt-6 border-t-2 border-gray-100">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="flex-1 px-4 py-3 bg-gray-200 hover:bg-gray-300 rounded-xl font-medium text-gray-700 transition-all"
+                  className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-all"
                   disabled={loading}
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 px-4 py-3 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white rounded-xl font-medium transition-all shadow-lg disabled:opacity-50"
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white rounded-xl font-semibold shadow-lg disabled:opacity-50 transition-all"
                   disabled={loading}
                 >
-                  {loading ? 'Guardando...' : mode === 'create' ? 'Crear Cliente' : 'Guardar Cambios'}
+                  {loading ? (
+                    <span className="flex items-center justify-center space-x-2">
+                      <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+                      <span>Guardando...</span>
+                    </span>
+                  ) : (
+                    mode === 'create' ? 'Crear Cliente' : 'Guardar Cambios'
+                  )}
                 </button>
               </div>
             </form>
@@ -950,10 +978,10 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
 
           {/* View Mode Footer */}
           {isViewMode && (
-            <div className="flex justify-end space-x-3 pt-6 border-t-2 mt-6">
+            <div className="flex justify-end pt-6 border-t-2 border-gray-100">
               <button 
                 onClick={onClose} 
-                className="px-6 py-3 bg-gray-200 hover:bg-gray-300 rounded-xl font-medium text-gray-700 transition-all"
+                className="px-6 py-3 bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-800 text-white rounded-xl font-semibold shadow-lg transition-all"
               >
                 Cerrar
               </button>

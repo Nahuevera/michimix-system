@@ -6,32 +6,36 @@ function generateUUID() {
 }
 
 class Customer {
-  static async create({ name, phone, email, address, province, city, postal_code, notes, seller_id }) {
+  static async create({ name, phone, email, address, province, city, postal_code, notes, seller_id, latitude, longitude, formatted_address }) {
     const id = generateUUID();
     
     const query = `
-      INSERT INTO customers (
-        id, seller_id, name, phone, email, address, 
-        province, city, postal_code, notes
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
+    INSERT INTO customers (
+      id, seller_id, name, phone, email, address, 
+      province, city, postal_code, notes,
+      latitude, longitude, formatted_address
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `;
 
     await pool.execute(query, [
-      id, 
-      seller_id || null,
-      name, 
-      phone || null, 
-      email || null, 
-      address || null,
-      province || null,
-      city || null,
-      postal_code || null,
-      notes || null
-    ]);
+    id, 
+    seller_id || null,
+    name, 
+    phone || null, 
+    email || null, 
+    address || null,
+    province || null,
+    city || null,
+    postal_code || null,
+    notes || null,
+    latitude || null,
+    longitude || null,
+    formatted_address || null
+  ]);
 
-    return this.findById(id);
-  }
+  return this.findById(id);
+}
 
   static async findById(id) {
     const query = `
@@ -154,59 +158,73 @@ class Customer {
     return rows;
   }
 
-  static async update(id, data) {
-    const fields = [];
-    const values = [];
+static async update(id, data) {
+  const fields = [];
+  const values = [];
 
-    if (data.name !== undefined) {
-      fields.push('name = ?');
-      values.push(data.name);
-    }
-    if (data.phone !== undefined) {
-      fields.push('phone = ?');
-      values.push(data.phone || null);
-    }
-    if (data.email !== undefined) {
-      fields.push('email = ?');
-      values.push(data.email || null);
-    }
-    if (data.address !== undefined) {
-      fields.push('address = ?');
-      values.push(data.address || null);
-    }
-    if (data.province !== undefined) {
-      fields.push('province = ?');
-      values.push(data.province || null);
-    }
-    if (data.city !== undefined) {
-      fields.push('city = ?');
-      values.push(data.city || null);
-    }
-    if (data.postal_code !== undefined) {
-      fields.push('postal_code = ?');
-      values.push(data.postal_code || null);
-    }
-    if (data.notes !== undefined) {
-      fields.push('notes = ?');
-      values.push(data.notes || null);
-    }
-
-    if (fields.length === 0) {
-      throw new Error('No fields to update');
-    }
-
-    fields.push('updated_at = NOW()');
-    values.push(id);
-
-    const query = `
-      UPDATE customers 
-      SET ${fields.join(', ')}
-      WHERE id = ?
-    `;
-
-    await pool.execute(query, values);
-    return this.findById(id);
+  if (data.name !== undefined) {
+    fields.push('name = ?');
+    values.push(data.name);
   }
+  if (data.phone !== undefined) {
+    fields.push('phone = ?');
+    values.push(data.phone || null);
+  }
+  if (data.email !== undefined) {
+    fields.push('email = ?');
+    values.push(data.email || null);
+  }
+  if (data.address !== undefined) {
+    fields.push('address = ?');
+    values.push(data.address || null);
+  }
+  if (data.province !== undefined) {
+    fields.push('province = ?');
+    values.push(data.province || null);
+  }
+  if (data.city !== undefined) {
+    fields.push('city = ?');
+    values.push(data.city || null);
+  }
+  if (data.postal_code !== undefined) {
+    fields.push('postal_code = ?');
+    values.push(data.postal_code || null);
+  }
+  if (data.notes !== undefined) {
+    fields.push('notes = ?');
+    values.push(data.notes || null);
+  }
+  
+  // ✅ NUEVOS CAMPOS
+  if (data.latitude !== undefined) {
+    fields.push('latitude = ?');
+    values.push(data.latitude || null);
+  }
+  if (data.longitude !== undefined) {
+    fields.push('longitude = ?');
+    values.push(data.longitude || null);
+  }
+  if (data.formatted_address !== undefined) {
+    fields.push('formatted_address = ?');
+    values.push(data.formatted_address || null);
+  }
+
+  if (fields.length === 0) {
+    throw new Error('No fields to update');
+  }
+
+  fields.push('updated_at = NOW()');
+  values.push(id);
+
+  const query = `
+    UPDATE customers 
+    SET ${fields.join(', ')}
+    WHERE id = ?
+  `;
+
+  await pool.execute(query, values);
+  return this.findById(id);
+}
 
   static async delete(id) {
     const query = 'DELETE FROM customers WHERE id = ?';

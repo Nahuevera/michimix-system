@@ -24,6 +24,9 @@ import FactoryProduction from './pages/factory/Production';
 import FactoryOrders from './pages/factory/Orders';
 import FactoryDashboardTable from './pages/factory/Dashboard';
 import FactoryProductionTable from './pages/factory/Production';
+import SellerOrders from './pages/seller/SellerOrders';
+import SellerReports from './pages/seller/SellerReports';
+
 
 // Componente para redirigir según el rol
 const RoleBasedRedirect = () => {
@@ -87,7 +90,9 @@ const App = () => {
             <Route path="orders/new" element={<NewOrder />} />
             <Route path="customers" element={<SellerCustomers />} />
             <Route path="products" element={<SellerProducts />} />
-            {/* Las demás rutas las agregaremos después */}
+            <Route path="/seller/orders" element={<SellerOrders />} />
+            <Route path="/seller/reports" element={<SellerReports />} />
+
           </Route>
 
           // Agregar rutas de Factory:

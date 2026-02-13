@@ -7,6 +7,7 @@ import {
   Package,
   LogOut,
   Menu,
+  FileText,
   X
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -22,6 +23,7 @@ const SellerLayout = () => {
     { path: '/seller/orders', icon: ShoppingCart, label: 'Órdenes' },
     { path: '/seller/customers', icon: Users, label: 'Clientes' },
     { path: '/seller/products', icon: Package, label: 'Productos' },
+    { path: '/seller/reports', icon: FileText, label: 'Reportes' },
   ];
 
   const handleLogout = () => {

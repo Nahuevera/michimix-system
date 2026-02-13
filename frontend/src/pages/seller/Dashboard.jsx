@@ -2,15 +2,33 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ShoppingCart,
-  DollarSign,
-  TrendingUp,
   Users,
   Package,
   Plus,
   Eye,
-  Clock
+  Clock,
+  CheckCircle,
+  TrendingUp,
+  Activity,
+  RefreshCw,
+  Calendar,
+  Bell,
+  ChevronRight,
+  Zap,
+  AlertCircle,
+  ArrowUpRight,
+  ArrowDownRight
 } from 'lucide-react';
 import { orderService } from '../../services/api';
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer
+} from 'recharts';
 
 const SellerDashboard = () => {
   const navigate = useNavigate();
@@ -18,11 +36,12 @@ const SellerDashboard = () => {
   const [stats, setStats] = useState({
     todayOrders: 0,
     monthOrders: 0,
-    todayRevenue: 0,
-    monthRevenue: 0,
-    totalCustomers: 0
+    totalCustomers: 0,
+    pendingOrders: 0,
+    approvedOrders: 0
   });
   const [recentOrders, setRecentOrders] = useState([]);
+  const [ordersTrend, setOrdersTrend] = useState([]);
 
   useEffect(() => {
     loadDashboardData();
@@ -47,20 +66,23 @@ const SellerDashboard = () => {
 
       const todayOrders = orders.filter(o => new Date(o.created_at) >= today);
       const monthOrders = orders.filter(o => new Date(o.created_at) >= firstDayOfMonth);
-
-      const todayRevenue = todayOrders.reduce((sum, o) => sum + parseFloat(o.total || 0), 0);
-      const monthRevenue = monthOrders.reduce((sum, o) => sum + parseFloat(o.total || 0), 0);
+      const pendingOrders = orders.filter(o => o.status === 'PENDIENTE');
+      const approvedOrders = orders.filter(o => o.status === 'APROBADO');
 
       setStats({
         todayOrders: todayOrders.length,
         monthOrders: monthOrders.length,
-        todayRevenue,
-        monthRevenue,
-        totalCustomers: customers.length
+        totalCustomers: customers.length,
+        pendingOrders: pendingOrders.length,
+        approvedOrders: approvedOrders.length
       });
 
       // Órdenes recientes (últimas 5)
       setRecentOrders(orders.slice(0, 5));
+
+      // Tendencia de órdenes (últimos 7 días)
+      const trend = processOrdersTrend(orders);
+      setOrdersTrend(trend);
 
     } catch (error) {
       console.error('Error loading dashboard:', error);
@@ -69,241 +91,349 @@ const SellerDashboard = () => {
     }
   };
 
+  const processOrdersTrend = (orders) => {
+    const last7Days = {};
+    const today = new Date();
+
+    // Inicializar últimos 7 días
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date(today);
+      date.setDate(date.getDate() - i);
+      const key = date.toLocaleDateString('es-AR', { month: 'short', day: 'numeric' });
+      last7Days[key] = { date: key, ordenes: 0 };
+    }
+
+    // Agregar órdenes
+    orders.forEach(order => {
+      const orderDate = new Date(order.created_at);
+      const key = orderDate.toLocaleDateString('es-AR', { month: 'short', day: 'numeric' });
+      
+      if (last7Days[key]) {
+        last7Days[key].ordenes += 1;
+      }
+    });
+
+    return Object.values(last7Days);
+  };
+
   const getStatusBadgeColor = (status) => {
-    const colors = {
-      'PENDIENTE': 'bg-yellow-100 text-yellow-800',
-      'APROBADO': 'bg-green-100 text-green-800',
-      'RECHAZADO': 'bg-red-100 text-red-800',
-      'EN_PRODUCCION': 'bg-blue-100 text-blue-800',
-      'ENTREGADO': 'bg-gray-100 text-gray-800'
+    const badges = {
+      PENDIENTE: { bgLight: 'bg-yellow-50', textColor: 'text-yellow-700', color: 'bg-yellow-500' },
+      APROBADO: { bgLight: 'bg-green-50', textColor: 'text-green-700', color: 'bg-green-500' },
+      RECHAZADO: { bgLight: 'bg-red-50', textColor: 'text-red-700', color: 'bg-red-500' },
+      PRODUCCION: { bgLight: 'bg-blue-50', textColor: 'text-blue-700', color: 'bg-blue-500' },
+      ENTREGADO: { bgLight: 'bg-gray-50', textColor: 'text-gray-700', color: 'bg-gray-500' }
     };
-    return colors[status] || 'bg-gray-100 text-gray-800';
+    return badges[status] || badges.PENDIENTE;
+  };
+
+  const getTimeAgo = (date) => {
+    const seconds = Math.floor((new Date() - new Date(date)) / 1000);
+    
+    if (seconds < 60) return 'Hace un momento';
+    if (seconds < 3600) return `Hace ${Math.floor(seconds / 60)} min`;
+    if (seconds < 86400) return `Hace ${Math.floor(seconds / 3600)} h`;
+    return `Hace ${Math.floor(seconds / 86400)} días`;
+  };
+
+  const StatCard = ({ icon: Icon, title, value, subtitle, color = 'blue', trend, onClick }) => {
+    const colors = {
+      blue: 'from-blue-500 to-blue-600',
+      green: 'from-green-500 to-green-600',
+      yellow: 'from-yellow-500 to-yellow-600',
+      orange: 'from-orange-500 to-orange-600',
+      purple: 'from-purple-500 to-purple-600'
+    };
+
+    return (
+      <div 
+        className={`relative overflow-hidden rounded-2xl bg-white shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 ${onClick ? 'cursor-pointer' : ''}`}
+        onClick={onClick}
+      >
+        <div className={`absolute inset-0 bg-gradient-to-br ${colors[color]} opacity-5`}></div>
+        <div className="relative p-6">
+          <div className="flex items-start justify-between mb-4">
+            <div className={`p-3 rounded-xl bg-gradient-to-br ${colors[color]} shadow-lg`}>
+              <Icon size={24} className="text-white" />
+            </div>
+            {trend !== undefined && (
+              <div className={`flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-bold ${
+                trend >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+              }`}>
+                {trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+                <span>{Math.abs(trend).toFixed(1)}%</span>
+              </div>
+            )}
+          </div>
+          <div>
+            <p className="text-sm font-medium text-gray-600 mb-2">{title}</p>
+            <p className="text-3xl md:text-4xl font-bold text-gray-900 mb-1">{value}</p>
+            {subtitle && (
+              <p className="text-sm text-gray-500 font-medium">{subtitle}</p>
+            )}
+          </div>
+        </div>
+        <div className={`h-1 bg-gradient-to-r ${colors[color]}`}></div>
+      </div>
+    );
   };
 
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-screen">
+      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-gray-50">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-primary-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Cargando dashboard...</p>
+          <div className="relative">
+            <div className="animate-spin rounded-full h-16 w-16 border-4 border-gray-200 mx-auto"></div>
+            <div className="animate-spin rounded-full h-16 w-16 border-4 border-blue-600 border-t-transparent absolute top-0 left-1/2 transform -translate-x-1/2"></div>
+          </div>
+          <p className="mt-6 text-gray-600 font-medium">Cargando dashboard...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-8">
-      {/* Header */}
-      <div className="mb-8 flex justify-between items-start">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Panel de Ventas</h1>
-          <p className="text-gray-600 mt-2">Bienvenido a tu dashboard de vendedor</p>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-gray-50">
+      <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="mb-8">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-4 sm:space-y-0">
+            <div>
+              <div className="flex items-center space-x-3 mb-2">
+                <div className="p-2 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg shadow-lg">
+                  <TrendingUp className="text-white" size={24} />
+                </div>
+                <div>
+                  <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">Panel de Ventas</h1>
+                  <p className="text-sm text-gray-500">
+                    {new Date().toLocaleDateString('es-AR', { 
+                      weekday: 'long', 
+                      year: 'numeric', 
+                      month: 'long', 
+                      day: 'numeric' 
+                    })}
+                  </p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="flex space-x-3">
+              <button
+                onClick={loadDashboardData}
+                className="flex items-center space-x-2 px-6 py-3 bg-white hover:bg-gray-50 border-2 border-gray-200 hover:border-blue-300 rounded-xl font-medium text-gray-700 transition-all transform hover:scale-105 shadow-sm"
+              >
+                <RefreshCw size={18} />
+                <span>Actualizar</span>
+              </button>
+
+              <button
+                onClick={() => navigate('/seller/orders/new')}
+                className="flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-xl font-medium transition-all transform hover:scale-105 shadow-lg"
+              >
+                <Plus size={20} />
+                <span>Nueva Orden</span>
+              </button>
+            </div>
+          </div>
         </div>
 
-        <button
-          onClick={() => navigate('/seller/orders/new')}
-          className="btn btn-primary flex items-center space-x-2"
-        >
-          <Plus size={20} />
-          <span>Nueva Orden</span>
-        </button>
-      </div>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        {/* Órdenes Hoy */}
-        <div className="card hover:shadow-lg transition-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <div className="p-3 bg-blue-100 rounded-lg">
-              <ShoppingCart className="text-blue-600" size={24} />
-            </div>
-            <div className="flex items-center text-blue-600 text-sm font-medium">
-              <Clock size={16} className="mr-1" />
-              Hoy
-            </div>
-          </div>
-          <p className="text-sm text-gray-600 mb-1">Órdenes de Hoy</p>
-          <p className="text-3xl font-bold text-gray-900">{stats.todayOrders}</p>
-        </div>
-
-        {/* Órdenes Mes */}
-        <div className="card hover:shadow-lg transition-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <div className="p-3 bg-purple-100 rounded-lg">
-              <ShoppingCart className="text-purple-600" size={24} />
-            </div>
-            <div className="flex items-center text-purple-600 text-sm font-medium">
-              <TrendingUp size={16} className="mr-1" />
-              Este mes
-            </div>
-          </div>
-          <p className="text-sm text-gray-600 mb-1">Órdenes del Mes</p>
-          <p className="text-3xl font-bold text-gray-900">{stats.monthOrders}</p>
-        </div>
-
-        {/* Ventas Mes */}
-        <div className="card hover:shadow-lg transition-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <div className="p-3 bg-green-100 rounded-lg">
-              <DollarSign className="text-green-600" size={24} />
-            </div>
-            <div className="flex items-center text-green-600 text-sm font-medium">
-              <TrendingUp size={16} className="mr-1" />
-              +{((stats.monthRevenue / (stats.todayRevenue || 1)) * 100).toFixed(0)}%
-            </div>
-          </div>
-          <p className="text-sm text-gray-600 mb-1">Ventas del Mes</p>
-          <p className="text-3xl font-bold text-gray-900">
-            ${stats.monthRevenue.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-          </p>
-        </div>
-
-        {/* Clientes */}
-        <div className="card hover:shadow-lg transition-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <div className="p-3 bg-orange-100 rounded-lg">
-              <Users className="text-orange-600" size={24} />
-            </div>
-          </div>
-          <p className="text-sm text-gray-600 mb-1">Total Clientes</p>
-          <p className="text-3xl font-bold text-gray-900">{stats.totalCustomers}</p>
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <button
-          onClick={() => navigate('/seller/orders/new')}
-          className="card hover:shadow-lg transition-all hover:scale-105 cursor-pointer group"
-        >
-          <div className="flex items-center space-x-4">
-            <div className="p-3 bg-primary-100 rounded-lg group-hover:bg-primary-200 transition-colors">
-              <Plus className="text-primary-600" size={24} />
-            </div>
-            <div className="text-left">
-              <p className="font-semibold text-gray-900">Crear Orden</p>
-              <p className="text-sm text-gray-600">Nueva orden de venta</p>
-            </div>
-          </div>
-        </button>
-
-        <button
-          onClick={() => navigate('/seller/customers')}
-          className="card hover:shadow-lg transition-all hover:scale-105 cursor-pointer group"
-        >
-          <div className="flex items-center space-x-4">
-            <div className="p-3 bg-blue-100 rounded-lg group-hover:bg-blue-200 transition-colors">
-              <Users className="text-blue-600" size={24} />
-            </div>
-            <div className="text-left">
-              <p className="font-semibold text-gray-900">Mis Clientes</p>
-              <p className="text-sm text-gray-600">Gestionar clientes</p>
-            </div>
-          </div>
-        </button>
-
-        <button
-          onClick={() => navigate('/seller/products')}
-          className="card hover:shadow-lg transition-all hover:scale-105 cursor-pointer group"
-        >
-          <div className="flex items-center space-x-4">
-            <div className="p-3 bg-green-100 rounded-lg group-hover:bg-green-200 transition-colors">
-              <Package className="text-green-600" size={24} />
-            </div>
-            <div className="text-left">
-              <p className="font-semibold text-gray-900">Catálogo</p>
-              <p className="text-sm text-gray-600">Ver productos</p>
-            </div>
-          </div>
-        </button>
-      </div>
-
-      {/* Órdenes Recientes */}
-      <div className="card">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold text-gray-900">Órdenes Recientes</h2>
-          <button
+        {/* Stats Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
+          <StatCard
+            icon={ShoppingCart}
+            title="Órdenes Hoy"
+            value={stats.todayOrders}
+            subtitle="Creadas hoy"
+            color="blue"
+            trend={12.5}
+          />
+          
+          <StatCard
+            icon={Calendar}
+            title="Órdenes del Mes"
+            value={stats.monthOrders}
+            subtitle="En este mes"
+            color="purple"
+            trend={8.3}
+          />
+          
+          <StatCard
+            icon={Clock}
+            title="Pendientes"
+            value={stats.pendingOrders}
+            subtitle="Esperando aprobación"
+            color="yellow"
             onClick={() => navigate('/seller/orders')}
-            className="text-primary-600 hover:text-primary-700 font-medium text-sm"
-          >
-            Ver todas →
-          </button>
+          />
+          
+          <StatCard
+            icon={Users}
+            title="Mis Clientes"
+            value={stats.totalCustomers}
+            subtitle="Total registrados"
+            color="orange"
+            onClick={() => navigate('/seller/customers')}
+          />
         </div>
 
-        {recentOrders.length === 0 ? (
-          <div className="text-center py-12">
-            <ShoppingCart className="mx-auto text-gray-400 mb-4" size={48} />
-            <p className="text-gray-600">No hay órdenes registradas</p>
-            <button
-              onClick={() => navigate('/seller/orders/new')}
-              className="mt-4 btn btn-primary"
-            >
-              Crear Primera Orden
-            </button>
-          </div>
+{/* Main Content Grid */}
+<div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+  {/* Gráfico de Tendencia - 2 columns */}
+  <div className="lg:col-span-2 bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300">
+    <div className="flex items-center justify-between mb-6">
+      <div>
+        <h3 className="text-xl font-bold text-gray-900">Tendencia de Órdenes</h3>
+        <p className="text-sm text-gray-500">Últimos 7 días</p>
+      </div>
+      <div className="flex items-center space-x-2 text-sm">
+        <Activity className="text-blue-500" size={20} />
+        <span className="font-medium text-gray-600">
+          {ordersTrend.reduce((sum, day) => sum + day.ordenes, 0)} órdenes
+        </span>
+      </div>
+    </div>
+
+    <ResponsiveContainer width="100%" height={250}>
+      <AreaChart data={ordersTrend}>
+        <defs>
+          <linearGradient id="colorOrdenes" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.3}/>
+            <stop offset="95%" stopColor="#3B82F6" stopOpacity={0}/>
+          </linearGradient>
+        </defs>
+        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+        <XAxis 
+          dataKey="date" 
+          tick={{ fontSize: 12, fill: '#6b7280' }}
+          stroke="#e5e7eb"
+        />
+        <YAxis 
+          tick={{ fontSize: 12, fill: '#6b7280' }}
+          stroke="#e5e7eb"
+        />
+        <Tooltip 
+          contentStyle={{ 
+            backgroundColor: '#fff', 
+            border: '2px solid #e5e7eb',
+            borderRadius: '12px',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+          }}
+          formatter={(value) => [value, 'Órdenes']}
+        />
+        <Area 
+          type="monotone" 
+          dataKey="ordenes" 
+          stroke="#3B82F6" 
+          strokeWidth={3}
+          fillOpacity={1} 
+          fill="url(#colorOrdenes)"
+        />
+      </AreaChart>
+    </ResponsiveContainer>
+  </div>
+
+  {/* Actividad Reciente - 1 column - SCROLLEABLE */}
+  <div className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-all duration-300 flex flex-col">
+    <div className="flex items-center justify-between p-6 pb-4 flex-shrink-0">
+      <h3 className="text-xl font-bold text-gray-900">Actividad Reciente</h3>
+      <Bell className="text-blue-500" size={20} />
+    </div>
+
+    <div className="overflow-y-auto px-6 pb-6" style={{ maxHeight: '400px' }}>
+      <div className="space-y-4">
+        {recentOrders.length > 0 ? (
+          recentOrders.map((order) => {
+            const statusBadge = getStatusBadgeColor(order.status);
+
+            return (
+              <div 
+                key={order.id} 
+                className="flex items-start space-x-3 p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors"
+              >
+                <div className="flex-shrink-0 p-2 bg-blue-100 rounded-lg">
+                  <ShoppingCart size={16} className="text-blue-600" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-gray-900 truncate">
+                    {order.order_number}
+                  </p>
+                  <p className="text-xs text-gray-500 truncate">
+                    {order.customer_name}
+                  </p>
+                  <div className="flex items-center space-x-2 mt-2">
+                    <span className={`text-xs px-2 py-1 rounded-full font-medium ${statusBadge.bgLight} ${statusBadge.textColor}`}>
+                      <span className={`inline-block w-1.5 h-1.5 rounded-full ${statusBadge.color} mr-1`}></span>
+                      {order.status}
+                    </span>
+                    <span className="text-xs text-gray-400">
+                      {getTimeAgo(order.created_at)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Orden
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Cliente
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Total
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Estado
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                    Fecha
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {recentOrders.map((order) => (
-                  <tr key={order.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4">
-                      <span className="font-medium text-gray-900">{order.order_number}</span>
-                    </td>
-                    <td className="px-6 py-4 text-gray-600">
-                      {order.customer_name}
-                    </td>
-                    <td className="px-6 py-4 font-medium text-gray-900">
-                      ${parseFloat(order.total).toLocaleString('es-AR')}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusBadgeColor(order.status)}`}>
-                        {order.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-600">
-                      {new Date(order.created_at).toLocaleDateString('es-AR')}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <button
-                        onClick={() => navigate(`/seller/orders/${order.id}`)}
-                        className="p-2 hover:bg-blue-100 rounded-lg transition-colors"
-                        title="Ver detalles"
-                      >
-                        <Eye size={18} className="text-blue-600" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="text-center py-12 text-gray-400">
+            <Activity size={32} className="mx-auto mb-2 opacity-30" />
+            <p className="text-sm">No hay actividad reciente</p>
           </div>
         )}
       </div>
     </div>
-  );
+  </div>
+</div>
+
+{/* Quick Actions */}
+<div className="bg-white rounded-2xl shadow-lg p-6">
+  <div className="flex items-center justify-between mb-6">
+    <h3 className="text-xl font-bold text-gray-900 flex items-center space-x-2">
+      <Zap className="text-blue-500" size={24} />
+      <span>Acciones Rápidas</span>
+    </h3>
+  </div>
+
+  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <button 
+      onClick={() => navigate('/seller/orders/new')}
+      className="group p-6 border-2 border-gray-200 rounded-xl hover:border-blue-300 hover:bg-gradient-to-br hover:from-blue-50 hover:to-purple-50 transition-all text-left transform hover:scale-105"
+    >
+      <div className="flex items-center justify-between mb-3">
+        <Plus className="text-blue-500 group-hover:scale-110 transition-transform" size={28} />
+        <ChevronRight className="text-gray-400 group-hover:text-blue-500 transition-colors" size={20} />
+      </div>
+      <p className="font-bold text-gray-900 mb-1">Crear Orden</p>
+      <p className="text-sm text-gray-600">Nueva orden de venta</p>
+    </button>
+
+    <button 
+      onClick={() => navigate('/seller/customers')}
+      className="group p-6 border-2 border-gray-200 rounded-xl hover:border-orange-300 hover:bg-gradient-to-br hover:from-orange-50 hover:to-yellow-50 transition-all text-left transform hover:scale-105"
+    >
+      <div className="flex items-center justify-between mb-3">
+        <Users className="text-orange-500 group-hover:scale-110 transition-transform" size={28} />
+        <ChevronRight className="text-gray-400 group-hover:text-orange-500 transition-colors" size={20} />
+      </div>
+      <p className="font-bold text-gray-900 mb-1">Mis Clientes</p>
+      <p className="text-sm text-gray-600">{stats.totalCustomers} clientes registrados</p>
+    </button>
+
+    <button 
+      onClick={() => navigate('/seller/products')}
+      className="group p-6 border-2 border-gray-200 rounded-xl hover:border-green-300 hover:bg-gradient-to-br hover:from-green-50 hover:to-blue-50 transition-all text-left transform hover:scale-105"
+    >
+      <div className="flex items-center justify-between mb-3">
+        <Package className="text-green-500 group-hover:scale-110 transition-transform" size={28} />
+        <ChevronRight className="text-gray-400 group-hover:text-green-500 transition-colors" size={20} />
+      </div>
+      <p className="font-bold text-gray-900 mb-1">Catálogo</p>
+      <p className="text-sm text-gray-600">Ver productos disponibles</p>
+    </button>
+  </div>
+</div>
+      </div>
+    </div>
+  ); 
 };
 
 export default SellerDashboard;

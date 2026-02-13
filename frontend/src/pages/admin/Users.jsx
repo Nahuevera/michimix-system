@@ -230,33 +230,43 @@ const Users = () => {
       )}
 
       {/* Confirmation Modal */}
-      {confirmModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-scale-in">
-            <div className="p-8 text-center">
-              <div className="flex justify-center mb-6">
-                {confirmModal.icon}
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-3">{confirmModal.title}</h3>
-              <p className="text-gray-600 mb-8">{confirmModal.message}</p>
-              <div className="flex space-x-3">
-                <button
-                  onClick={() => setConfirmModal(null)}
-                  className="flex-1 px-6 py-3 bg-gray-200 hover:bg-gray-300 rounded-xl font-medium text-gray-700 transition-all"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={confirmModal.onConfirm}
-                  className={`flex-1 px-6 py-3 ${confirmModal.confirmColor} hover:opacity-90 text-white rounded-xl font-medium transition-all shadow-lg`}
-                >
-                  {confirmModal.confirmText}
-                </button>
-              </div>
-            </div>
+{/* Confirmation Modal */}
+{confirmModal && (
+  <div 
+    className="fixed inset-0 flex items-center justify-center p-4 z-50"
+    style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+    onClick={() => setConfirmModal(null)}
+  >
+    <div 
+      className="bg-white rounded-2xl max-w-md w-full shadow-2xl transform transition-all"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="p-8 text-center">
+        <div className="flex justify-center mb-6">
+          <div className="p-4 bg-red-100 rounded-full">
+            {confirmModal.icon}
           </div>
         </div>
-      )}
+        <h3 className="text-2xl font-bold text-gray-900 mb-3">{confirmModal.title}</h3>
+        <p className="text-gray-600 mb-8">{confirmModal.message}</p>
+        <div className="flex space-x-3">
+          <button
+            onClick={() => setConfirmModal(null)}
+            className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 rounded-xl font-semibold text-gray-700 transition-all"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={confirmModal.onConfirm}
+            className={`flex-1 px-6 py-3 ${confirmModal.confirmColor} hover:opacity-90 text-white rounded-xl font-semibold transition-all shadow-lg`}
+          >
+            {confirmModal.confirmText}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+)}
 
       <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-7xl mx-auto">
         {/* Header */}
@@ -636,6 +646,7 @@ const Users = () => {
 };
 
 // User Modal Component
+// User Modal Component
 const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
   const [formData, setFormData] = useState({
     email: user?.email || '',
@@ -676,27 +687,39 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
   const title = mode === 'create' ? 'Nuevo Usuario' : 'Editar Usuario';
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
-      <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-scale-in">
+    <div 
+      className="fixed inset-0 flex items-center justify-center p-4 z-50"
+      style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+      onClick={onClose}
+    >
+      <div 
+        className="bg-white rounded-2xl max-w-md w-full shadow-2xl transform transition-all"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
         <div className="bg-gradient-to-r from-red-500 to-red-600 p-6 text-white">
           <div className="flex justify-between items-start">
             <div>
               <h2 className="text-3xl font-bold mb-2">{title}</h2>
-              <p className="text-red-100">
+              <p className="text-red-100 text-sm">
                 {mode === 'create' ? 'Crear nuevo usuario del sistema' : 'Modificar información del usuario'}
               </p>
             </div>
-            <button onClick={onClose} className="p-2 hover:bg-white hover:bg-opacity-20 rounded-lg transition-colors">
+            <button 
+              onClick={onClose} 
+              className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+            >
               <X size={24} />
             </button>
           </div>
         </div>
 
+        {/* Form */}
         <form onSubmit={handleSubmit} className="p-6">
           {error && (
-            <div className="mb-6 p-4 bg-red-50 border-2 border-red-200 rounded-xl text-sm text-red-800 font-medium flex items-center space-x-2">
-              <AlertCircle size={20} />
-              <span>{error}</span>
+            <div className="mb-6 p-4 bg-red-50 border-2 border-red-200 rounded-xl flex items-center space-x-3">
+              <AlertCircle className="text-red-600 flex-shrink-0" size={20} />
+              <span className="text-sm text-red-800 font-medium">{error}</span>
             </div>
           )}
 
@@ -718,6 +741,9 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
                   disabled={mode === 'edit'}
                 />
               </div>
+              {mode === 'edit' && (
+                <p className="text-xs text-gray-500 mt-1">El email no se puede modificar</p>
+              )}
             </div>
 
             {/* Password - Solo en crear */}
@@ -740,7 +766,7 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
@@ -755,7 +781,7 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
               <select
                 value={formData.role}
                 onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all font-medium"
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all font-medium text-gray-700"
                 required
               >
                 <option value="SELLER">Vendedor</option>
@@ -763,50 +789,61 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
                 <option value="LOGISTICS">Logística</option>
                 <option value="ADMIN">Administrador</option>
               </select>
-              <div className="mt-3 p-4 bg-gradient-to-br from-gray-50 to-blue-50 rounded-xl border border-gray-200 space-y-2">
-                <p className="text-xs text-gray-700"><strong>Vendedor:</strong> Crear órdenes y gestionar clientes</p>
-                <p className="text-xs text-gray-700"><strong>Fábrica:</strong> Gestionar producción</p>
-                <p className="text-xs text-gray-700"><strong>Logística:</strong> Gestionar envíos</p>
-                <p className="text-xs text-gray-700"><strong>Admin:</strong> Acceso completo al sistema</p>
+              <div className="mt-3 p-4 bg-gradient-to-br from-gray-50 to-red-50 rounded-xl border-2 border-gray-200">
+                <div className="space-y-2 text-xs">
+                  <p className="text-gray-700"><strong className="text-red-600">Admin:</strong> Acceso completo al sistema</p>
+                  <p className="text-gray-700"><strong className="text-blue-600">Vendedor:</strong> Crear órdenes y gestionar clientes</p>
+                  <p className="text-gray-700"><strong className="text-purple-600">Fábrica:</strong> Gestionar producción</p>
+                  <p className="text-gray-700"><strong className="text-green-600">Logística:</strong> Gestionar envíos</p>
+                </div>
               </div>
             </div>
 
             {/* Active - Solo en editar */}
             {mode === 'edit' && (
-              <div className="p-4 bg-gray-50 rounded-xl border-2 border-gray-200">
+              <div className="p-5 bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl border-2 border-gray-200">
                 <label className="flex items-center space-x-3 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={formData.active}
                     onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
-                    className="w-5 h-5 text-red-600 rounded focus:ring-red-500 cursor-pointer"
+                    className="w-5 h-5 text-red-600 rounded focus:ring-2 focus:ring-red-500 cursor-pointer"
                   />
-                  <span className="text-sm font-semibold text-gray-700">Usuario activo</span>
+                  <div className="flex-1">
+                    <span className="text-sm font-semibold text-gray-900">Usuario activo</span>
+                    <p className="text-xs text-gray-600 mt-1">
+                      Los usuarios inactivos no podrán iniciar sesión
+                    </p>
+                  </div>
                 </label>
-                <p className="text-xs text-gray-500 mt-2 ml-8">
-                  Los usuarios inactivos no podrán iniciar sesión
-                </p>
               </div>
             )}
+          </div>
 
-            {/* Buttons */}
-            <div className="flex space-x-3 pt-4">
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex-1 px-4 py-3 bg-gray-200 hover:bg-gray-300 rounded-xl font-medium text-gray-700 transition-all"
-                disabled={loading}
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="flex-1 px-4 py-3 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-xl font-medium transition-all shadow-lg disabled:opacity-50"
-                disabled={loading}
-              >
-                {loading ? 'Guardando...' : mode === 'create' ? 'Crear Usuario' : 'Guardar'}
-              </button>
-            </div>
+          {/* Buttons */}
+          <div className="flex space-x-3 pt-6 mt-6 border-t-2 border-gray-100">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 rounded-xl font-semibold text-gray-700 transition-all"
+              disabled={loading}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="flex-1 px-6 py-3 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-xl font-semibold transition-all shadow-lg disabled:opacity-50"
+              disabled={loading}
+            >
+              {loading ? (
+                <span className="flex items-center justify-center space-x-2">
+                  <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+                  <span>Guardando...</span>
+                </span>
+              ) : (
+                mode === 'create' ? 'Crear Usuario' : 'Guardar Cambios'
+              )}
+            </button>
           </div>
         </form>
       </div>
