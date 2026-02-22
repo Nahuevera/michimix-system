@@ -26,6 +26,8 @@ import {
   ArrowDown
 } from 'lucide-react';
 import { authService } from '../../services/api';
+import AddressAutocomplete from '../../components/AddressAutocomplete';
+
 
 const Users = () => {
   const [users, setUsers] = useState([]);
@@ -547,77 +549,106 @@ const Users = () => {
                         </tr>
 
                         {/* Expanded Row */}
-                        {isExpanded && (
-                          <tr className="bg-gradient-to-r from-gray-50 to-red-50">
-                            <td colSpan="7" className="px-6 py-6">
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
-                                  <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
-                                    <Mail size={16} className="mr-2 text-red-600" />
-                                    Información de Contacto
-                                  </h4>
-                                  <div className="space-y-2 text-sm">
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-600">Email:</span>
-                                      <span className="font-semibold text-gray-900">{user.email}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-600">Rol:</span>
-                                      <span className="text-gray-900">{roleConfig.label}</span>
-                                    </div>
-                                  </div>
-                                </div>
+{isExpanded && (
+  <tr className="bg-gradient-to-r from-gray-50 to-red-50">
+    <td colSpan="7" className="px-6 py-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        
+        {/* Datos Personales */}
+        <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
+          <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
+            <UserIcon size={16} className="mr-2 text-red-600" />
+            Datos Personales
+          </h4>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-600">Nombre:</span>
+              <span className="font-semibold text-gray-900">
+                {user.first_name && user.last_name 
+                  ? `${user.first_name} ${user.last_name}` 
+                  : '-'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">DNI:</span>
+              <span className="text-gray-900">{user.dni || '-'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Teléfono:</span>
+              <span className="text-gray-900">{user.phone || '-'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Dirección:</span>
+              <span className="text-gray-900 text-right max-w-[150px] truncate">
+                {user.address || '-'}
+              </span>
+            </div>
+          </div>
+        </div>
 
-                                <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
-                                  <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
-                                    <Calendar size={16} className="mr-2 text-blue-600" />
-                                    Fechas
-                                  </h4>
-                                  <div className="space-y-2 text-sm">
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-600">Registrado:</span>
-                                      <span className="text-gray-900">
-                                        {new Date(user.created_at).toLocaleDateString('es-AR')}
-                                      </span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-600">Último acceso:</span>
-                                      <span className="text-gray-900">
-                                        {user.last_login 
-                                          ? new Date(user.last_login).toLocaleDateString('es-AR')
-                                          : 'Nunca'
-                                        }
-                                      </span>
-                                    </div>
-                                  </div>
-                                </div>
+        {/* Contacto de Emergencia */}
+        <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
+          <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
+            <AlertCircle size={16} className="mr-2 text-orange-600" />
+            Contacto de Emergencia
+          </h4>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-600">Nombre:</span>
+              <span className="text-gray-900">{user.emergency_contact_name || '-'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Teléfono:</span>
+              <span className="text-gray-900">{user.emergency_contact_phone || '-'}</span>
+            </div>
+          </div>
+        </div>
 
-                                <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
-                                  <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
-                                    <Shield size={16} className="mr-2 text-purple-600" />
-                                    Estado
-                                  </h4>
-                                  <div className="space-y-2 text-sm">
-                                    <div className="flex justify-between items-center">
-                                      <span className="text-gray-600">Estado:</span>
-                                      {user.active ? (
-                                        <span className="flex items-center space-x-1 text-green-600 font-bold">
-                                          <CheckCircle size={14} />
-                                          <span>Activo</span>
-                                        </span>
-                                      ) : (
-                                        <span className="flex items-center space-x-1 text-red-600 font-bold">
-                                          <XCircle size={14} />
-                                          <span>Inactivo</span>
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                          </tr>
-                        )}
+        {/* Acceso y Fechas */}
+        <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
+          <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
+            <Shield size={16} className="mr-2 text-purple-600" />
+            Acceso
+          </h4>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-600">Rol:</span>
+              <span className="text-gray-900">{getRoleConfig(user.role).label}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Registrado:</span>
+              <span className="text-gray-900">
+                {new Date(user.created_at).toLocaleDateString('es-AR')}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Último acceso:</span>
+              <span className="text-gray-900">
+                {user.last_login 
+                  ? new Date(user.last_login).toLocaleDateString('es-AR') 
+                  : 'Nunca'}
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-gray-600">Estado:</span>
+              {user.active ? (
+                <span className="flex items-center space-x-1 text-green-600 font-bold text-xs">
+                  <CheckCircle size={12} />
+                  <span>Activo</span>
+                </span>
+              ) : (
+                <span className="flex items-center space-x-1 text-red-600 font-bold text-xs">
+                  <XCircle size={12} />
+                  <span>Inactivo</span>
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </td>
+  </tr>
+)}
                       </>
                     );
                   })}
@@ -646,13 +677,19 @@ const Users = () => {
 };
 
 // User Modal Component
-// User Modal Component
 const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
   const [formData, setFormData] = useState({
     email: user?.email || '',
     password: '',
     role: user?.role || 'SELLER',
-    active: user?.active ?? true
+    active: user?.active ?? true,
+    first_name: user?.first_name || '',
+    last_name: user?.last_name || '',
+    dni: user?.dni || '',
+    address: user?.address || '',
+    phone: user?.phone || '',
+    emergency_contact_name: user?.emergency_contact_name || '',
+    emergency_contact_phone: user?.emergency_contact_phone || '',
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -666,174 +703,306 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
     try {
       if (mode === 'create') {
         await authService.createUser(formData);
-        showToast('Usuario creado exitosamente', 'success');
+        showToast('✅ Usuario creado exitosamente', 'success');
       } else {
-        const updateData = {
-          role: formData.role,
-          active: formData.active
-        };
+        const { email, password, ...updateData } = formData;
         await authService.updateUser(user.id, updateData);
-        showToast('Usuario actualizado exitosamente', 'success');
+        showToast('✅ Usuario actualizado exitosamente', 'success');
       }
       onSuccess();
     } catch (err) {
-      const errorMsg = err.response?.data?.error?.message || 'Error al guardar usuario';
-      setError(errorMsg);
+      setError(err.response?.data?.error?.message || 'Error al guardar usuario');
     } finally {
       setLoading(false);
     }
   };
 
-  const title = mode === 'create' ? 'Nuevo Usuario' : 'Editar Usuario';
-
   return (
-    <div 
+    <div
       className="fixed inset-0 flex items-center justify-center p-4 z-50"
       style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
       onClick={onClose}
     >
-      <div 
-        className="bg-white rounded-2xl max-w-md w-full shadow-2xl transform transition-all"
+      <div
+        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="bg-gradient-to-r from-red-500 to-red-600 p-6 text-white">
-          <div className="flex justify-between items-start">
+          <div className="flex justify-between items-center">
             <div>
-              <h2 className="text-3xl font-bold mb-2">{title}</h2>
-              <p className="text-red-100 text-sm">
-                {mode === 'create' ? 'Crear nuevo usuario del sistema' : 'Modificar información del usuario'}
+              <h2 className="text-2xl font-bold">
+                {mode === 'create' ? 'Nuevo Usuario' : 'Editar Usuario'}
+              </h2>
+              <p className="text-red-100 text-sm mt-1">
+                {mode === 'create' 
+                  ? 'Completá todos los datos del nuevo usuario' 
+                  : 'Modificar información del usuario'}
               </p>
             </div>
-            <button 
-              onClick={onClose} 
-              className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-            >
+            <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition-colors">
               <X size={24} />
             </button>
           </div>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6">
-          {error && (
-            <div className="mb-6 p-4 bg-red-50 border-2 border-red-200 rounded-xl flex items-center space-x-3">
-              <AlertCircle className="text-red-600 flex-shrink-0" size={20} />
-              <span className="text-sm text-red-800 font-medium">{error}</span>
-            </div>
-          )}
+        <form onSubmit={handleSubmit} className="overflow-y-auto max-h-[calc(90vh-140px)]">
+          <div className="p-6 space-y-6">
 
-          <div className="space-y-5">
-            {/* Email */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Email *</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
-                  placeholder="usuario@michimix.com"
-                  required
-                  disabled={mode === 'edit'}
-                />
+            {error && (
+              <div className="p-4 bg-red-50 border-2 border-red-200 rounded-xl flex items-center space-x-3">
+                <AlertCircle className="text-red-600 flex-shrink-0" size={20} />
+                <span className="text-sm text-red-800 font-medium">{error}</span>
               </div>
-              {mode === 'edit' && (
-                <p className="text-xs text-gray-500 mt-1">El email no se puede modificar</p>
-              )}
-            </div>
+            )}
 
-            {/* Password - Solo en crear */}
-            {mode === 'create' && (
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Contraseña *</label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Lock className="h-5 w-5 text-gray-400" />
-                  </div>
+            {/* ── SECCIÓN: DATOS PERSONALES ── */}
+            <div>
+              <div className="flex items-center space-x-2 mb-4 pb-2 border-b-2 border-gray-100">
+                <div className="p-1.5 bg-red-100 rounded-lg">
+                  <UserIcon size={15} className="text-red-600" />
+                </div>
+                <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider">
+                  Datos Personales
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Nombre <span className="text-red-500">*</span>
+                  </label>
                   <input
-                    type={showPassword ? "text" : "password"}
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="w-full pl-10 pr-12 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
-                    placeholder="••••••••"
+                    type="text"
+                    value={formData.first_name}
+                    onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
+                    placeholder="Juan"
                     required
-                    minLength={8}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
                 </div>
-                <p className="text-xs text-gray-500 mt-1">Mínimo 8 caracteres</p>
-              </div>
-            )}
 
-            {/* Role */}
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Apellido <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.last_name}
+                    onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
+                    placeholder="Pérez"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">DNI</label>
+                  <input
+                    type="number"
+                    value={formData.dni}
+                    onChange={(e) => setFormData({ ...formData, dni: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
+                    placeholder="12345678"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Teléfono</label>
+                  <input
+                    type="number"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
+                    placeholder="1123456789"
+                  />
+                </div>
+
+<div className="md:col-span-2">
+  <label className="block text-sm font-semibold text-gray-700 mb-2">
+    Dirección <span className="text-xs text-gray-500">(comienza a escribir para autocompletar)</span>
+  </label>
+  <AddressAutocomplete
+    value={formData.address}
+    onChange={(value) => setFormData({ ...formData, address: value })}
+    onAddressSelect={(addressData) => {
+      setFormData({
+        ...formData,
+        address: addressData.formatted_address,
+      });
+    }}
+    placeholder="Ej: Av. Corrientes 1234, CABA"
+  />
+</div>
+              </div>
+            </div>
+
+            {/* ── SECCIÓN: CONTACTO DE EMERGENCIA ── */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">Rol *</label>
-              <select
-                value={formData.role}
-                onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all font-medium text-gray-700"
-                required
-              >
-                <option value="SELLER">Vendedor</option>
-                <option value="FACTORY">Fábrica</option>
-                <option value="LOGISTICS">Logística</option>
-                <option value="ADMIN">Administrador</option>
-              </select>
-              <div className="mt-3 p-4 bg-gradient-to-br from-gray-50 to-red-50 rounded-xl border-2 border-gray-200">
-                <div className="space-y-2 text-xs">
-                  <p className="text-gray-700"><strong className="text-red-600">Admin:</strong> Acceso completo al sistema</p>
-                  <p className="text-gray-700"><strong className="text-blue-600">Vendedor:</strong> Crear órdenes y gestionar clientes</p>
-                  <p className="text-gray-700"><strong className="text-purple-600">Fábrica:</strong> Gestionar producción</p>
-                  <p className="text-gray-700"><strong className="text-green-600">Logística:</strong> Gestionar envíos</p>
+              <div className="flex items-center space-x-2 mb-4 pb-2 border-b-2 border-gray-100">
+                <div className="p-1.5 bg-orange-100 rounded-lg">
+                  <AlertCircle size={15} className="text-orange-600" />
+                </div>
+                <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider">
+                  Contacto de Emergencia
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Nombre</label>
+                  <input
+                    type="text"
+                    value={formData.emergency_contact_name}
+                    onChange={(e) => setFormData({ ...formData, emergency_contact_name: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
+                    placeholder="María Pérez"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Teléfono</label>
+                  <input
+                    type="number"
+                    value={formData.emergency_contact_phone}
+                    onChange={(e) => setFormData({ ...formData, emergency_contact_phone: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
+                    placeholder="1187654321"
+                  />
                 </div>
               </div>
             </div>
 
-            {/* Active - Solo en editar */}
-            {mode === 'edit' && (
-              <div className="p-5 bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl border-2 border-gray-200">
-                <label className="flex items-center space-x-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.active}
-                    onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
-                    className="w-5 h-5 text-red-600 rounded focus:ring-2 focus:ring-red-500 cursor-pointer"
-                  />
-                  <div className="flex-1">
-                    <span className="text-sm font-semibold text-gray-900">Usuario activo</span>
-                    <p className="text-xs text-gray-600 mt-1">
-                      Los usuarios inactivos no podrán iniciar sesión
-                    </p>
-                  </div>
-                </label>
+            {/* ── SECCIÓN: ROL Y ACCESO ── */}
+            <div>
+              <div className="flex items-center space-x-2 mb-4 pb-2 border-b-2 border-gray-100">
+                <div className="p-1.5 bg-red-100 rounded-lg">
+                  <Shield size={15} className="text-red-600" />
+                </div>
+                <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider">
+                  Rol y Acceso
+                </h3>
               </div>
-            )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                {/* Rol */}
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Tipo de Rol <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={formData.role}
+                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all font-medium text-gray-700"
+                    required
+                  >
+                    <option value="SELLER">Vendedor</option>
+                    <option value="FACTORY">Fábrica</option>
+                    <option value="LOGISTICS">Logística</option>
+                    <option value="ADMIN">Administrador</option>
+                  </select>
+                </div>
+
+                {/* Email */}
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Email <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                    <input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all disabled:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-500"
+                      placeholder="usuario@michimix.com"
+                      required
+                      disabled={mode === 'edit'}
+                    />
+                  </div>
+                  {mode === 'edit' && (
+                    <p className="text-xs text-gray-400 mt-1">El email no se puede modificar</p>
+                  )}
+                </div>
+
+                {/* Password - solo crear */}
+                {mode === 'create' && (
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      Contraseña <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={formData.password}
+                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                        className="w-full pl-10 pr-12 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
+                        placeholder="••••••••"
+                        required
+                        minLength={6}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                      >
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
+                    <p className="text-xs text-gray-400 mt-1">Mínimo 6 caracteres</p>
+                  </div>
+                )}
+
+                {/* Active - solo editar */}
+                {mode === 'edit' && (
+                  <div className="md:col-span-2 p-4 bg-gray-50 rounded-xl border-2 border-gray-200">
+                    <label className="flex items-center space-x-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.active}
+                        onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
+                        className="w-5 h-5 text-red-600 rounded focus:ring-red-500 cursor-pointer"
+                      />
+                      <div>
+                        <span className="text-sm font-semibold text-gray-900">Usuario activo</span>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          Los usuarios inactivos no podrán iniciar sesión
+                        </p>
+                      </div>
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              {/* Info roles */}
+              <div className="mt-4 p-4 bg-gradient-to-br from-gray-50 to-red-50 rounded-xl border-2 border-gray-100">
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <p className="text-gray-600"><strong className="text-red-600">Admin:</strong> Acceso completo</p>
+                  <p className="text-gray-600"><strong className="text-blue-600">Vendedor:</strong> Órdenes y clientes</p>
+                  <p className="text-gray-600"><strong className="text-purple-600">Fábrica:</strong> Producción</p>
+                  <p className="text-gray-600"><strong className="text-green-600">Logística:</strong> Envíos</p>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Buttons */}
-          <div className="flex space-x-3 pt-6 mt-6 border-t-2 border-gray-100">
+          <div className="px-6 pb-6 pt-2 flex space-x-3 border-t-2 border-gray-100">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 rounded-xl font-semibold text-gray-700 transition-all"
               disabled={loading}
+              className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 rounded-xl font-semibold text-gray-700 transition-all disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="flex-1 px-6 py-3 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-xl font-semibold transition-all shadow-lg disabled:opacity-50"
               disabled={loading}
+              className="flex-1 px-6 py-3 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-xl font-semibold shadow-lg disabled:opacity-50 transition-all"
             >
               {loading ? (
                 <span className="flex items-center justify-center space-x-2">

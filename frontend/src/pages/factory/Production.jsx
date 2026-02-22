@@ -13,7 +13,9 @@ import {
   ChevronDown,
   ChevronRight,
   Hash,
-  Loader
+  Loader,
+  X,
+  AlertCircle
 } from 'lucide-react';
 import { factoryService } from '../../services/api';
 
@@ -25,6 +27,8 @@ const FactoryProductionTable = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedRow, setExpandedRow] = useState(null);
   const [actionLoading, setActionLoading] = useState(null);
+  const [toast, setToast] = useState(null); // ✅ NUEVO
+  const [showConfirmModal, setShowConfirmModal] = useState(null); // ✅ NUEVO
 
   useEffect(() => {
     loadOrders();
@@ -37,6 +41,12 @@ const FactoryProductionTable = () => {
       setFilterStatus(searchParams.get('status'));
     }
   }, [searchParams]);
+
+  // ✅ NUEVO: Función para mostrar toast
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   const loadOrders = async () => {
     try {
@@ -51,21 +61,22 @@ const FactoryProductionTable = () => {
       setOrders(data.productionOrders || []);
     } catch (error) {
       console.error('Error loading orders:', error);
+      showToast('Error al cargar órdenes', 'error');
     } finally {
       setLoading(false);
     }
   };
 
   const handleCompleteProduction = async (orderId) => {
-    if (!confirm('¿Completar esta orden de producción?')) return;
-    
     try {
       setActionLoading(orderId);
+      setShowConfirmModal(null);
       await factoryService.completeProduction(orderId);
+      showToast('Producción completada exitosamente', 'success');
       await loadOrders();
     } catch (error) {
       console.error('Error completing production:', error);
-      alert('Error al completar producción: ' + (error.response?.data?.error || error.message));
+      showToast(error.response?.data?.error || 'Error al completar producción', 'error');
     } finally {
       setActionLoading(null);
     }
@@ -98,6 +109,61 @@ const FactoryProductionTable = () => {
 
   return (
     <div className="space-y-6">
+      {/* ✅ NUEVO: Toast Notification */}
+      {toast && (
+        <div className={`fixed bottom-6 right-6 ${
+          toast.type === 'success' 
+            ? 'bg-gradient-to-r from-green-500 to-green-600' 
+            : 'bg-gradient-to-r from-red-500 to-red-600'
+        } text-white px-6 py-4 rounded-xl shadow-2xl flex items-center space-x-3 z-50 animate-slide-in`}>
+          {toast.type === 'success' ? <CheckCircle size={24} /> : <AlertCircle size={24} />}
+          <span className="font-medium">{toast.message}</span>
+          <button onClick={() => setToast(null)} className="p-1 hover:bg-white/20 rounded-lg transition-colors">
+            <X size={20} />
+          </button>
+        </div>
+      )}
+
+      {/* ✅ NUEVO: Modal de Confirmación */}
+      {showConfirmModal && (
+        <div 
+          className="fixed inset-0 flex items-center justify-center p-4 z-50"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+          onClick={() => setShowConfirmModal(null)}
+        >
+          <div 
+            className="bg-white rounded-2xl max-w-md w-full shadow-2xl transform transition-all"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-8 text-center">
+              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <CheckCircle className="text-green-600" size={32} />
+              </div>
+              <h3 className="text-2xl font-bold text-gray-900 mb-3">Completar Producción</h3>
+              <p className="text-gray-600 mb-2">¿Confirmar que la producción de esta orden ha sido completada?</p>
+              <p className="text-sm text-gray-500 mb-6 font-mono">
+                {showConfirmModal.order_number}
+              </p>
+
+              <div className="flex space-x-3">
+                <button 
+                  onClick={() => setShowConfirmModal(null)} 
+                  className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-all"
+                >
+                  Cancelar
+                </button>
+                <button 
+                  onClick={() => handleCompleteProduction(showConfirmModal.id)} 
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-xl font-semibold shadow-lg transition-all"
+                >
+                  Confirmar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl shadow-xl p-8 text-white">
         <h1 className="text-3xl font-bold mb-2">Órdenes en Producción 🏭</h1>
@@ -106,6 +172,8 @@ const FactoryProductionTable = () => {
         </p>
       </div>
 
+      {/* ... resto del código igual hasta la acción de completar ... */}
+      
       {/* Filters */}
       <div className="bg-white rounded-xl shadow-md p-6">
         <div className="flex flex-col md:flex-row gap-4">
@@ -186,7 +254,6 @@ const FactoryProductionTable = () => {
                   return (
                     <>
                       <tr key={order.id} className="hover:bg-blue-50 transition-colors">
-                        {/* Expand Button */}
                         <td className="px-6 py-4">
                           <button
                             onClick={() => setExpandedRow(isExpanded ? null : order.id)}
@@ -196,14 +263,12 @@ const FactoryProductionTable = () => {
                           </button>
                         </td>
 
-                        {/* Order Number */}
                         <td className="px-6 py-4">
                           <span className="font-mono font-semibold text-purple-600">
                             {order.order_number}
                           </span>
                         </td>
 
-                        {/* Customer */}
                         <td className="px-6 py-4">
                           <div>
                             <p className="font-semibold text-gray-900">{order.customer_name}</p>
@@ -211,7 +276,6 @@ const FactoryProductionTable = () => {
                           </div>
                         </td>
 
-                        {/* Product Count */}
                         <td className="px-6 py-4 text-center">
                           <span className="inline-flex items-center px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-semibold">
                             <Package size={14} className="mr-1" />
@@ -219,14 +283,12 @@ const FactoryProductionTable = () => {
                           </span>
                         </td>
 
-                        {/* Status */}
                         <td className="px-6 py-4 text-center">
                           <span className={`inline-flex px-3 py-1 rounded-full text-xs font-bold ${statusBadge.bg} ${statusBadge.text}`}>
                             {statusBadge.label}
                           </span>
                         </td>
 
-                        {/* Started At */}
                         <td className="px-6 py-4">
                           <span className="text-sm text-gray-600">
                             {order.started_at ? new Date(order.started_at).toLocaleString('es-AR', {
@@ -238,12 +300,12 @@ const FactoryProductionTable = () => {
                           </span>
                         </td>
 
-                        {/* Action */}
+                        {/* ✅ MODIFICADO: Botón de acción con modal de confirmación */}
                         <td className="px-6 py-4">
                           <div className="flex items-center justify-center">
                             {order.status === 'IN_PROGRESS' && (
                               <button
-                                onClick={() => handleCompleteProduction(order.id)}
+                                onClick={() => setShowConfirmModal(order)}
                                 disabled={actionLoading === order.id}
                                 className="px-4 py-2 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-lg font-medium transition-all shadow-md hover:shadow-lg flex items-center space-x-2 disabled:opacity-50"
                               >

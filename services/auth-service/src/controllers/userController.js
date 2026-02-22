@@ -1,129 +1,77 @@
 const User = require('../models/User');
+const pool = require('../config/database');
+const { handleError } = require('@michimix/middlewares');
 
 class UserController {
   static async getAll(req, res) {
     try {
-      const query = `
-        SELECT id, email, role, active, last_login, created_at
-        FROM users
-        ORDER BY created_at DESC
-      `;
-      
-      const pool = require('../config/database');
-      const [users] = await pool.execute(query);
-
-      res.json({
-        success: true,
-        data: { users }
-      });
+      const [users] = await pool.execute(
+        `SELECT id, email, role, active, last_login, created_at,
+                first_name, last_name, dni, address, phone,
+                emergency_contact_name, emergency_contact_phone
+         FROM users ORDER BY created_at DESC`
+      );
+      res.json({ success: true, data: { users } });
     } catch (error) {
-      console.error('Get users error:', error);
-      res.status(500).json({
-        success: false,
-        error: {
-          code: 'INTERNAL_ERROR',
-          message: 'Error al obtener usuarios'
-        }
-      });
+      return handleError(res, error, 'UserController.getAll');
     }
   }
 
   static async getById(req, res) {
     try {
       const user = await User.findById(req.params.id);
-      
       if (!user) {
         return res.status(404).json({
           success: false,
-          error: {
-            code: 'USER_NOT_FOUND',
-            message: 'Usuario no encontrado'
-          }
+          error: { code: 'USER_NOT_FOUND', message: 'Usuario no encontrado' }
         });
       }
-
-      res.json({
-        success: true,
-        data: { user }
-      });
+      res.json({ success: true, data: { user } });
     } catch (error) {
-      console.error('Get user error:', error);
-      res.status(500).json({
-        success: false,
-        error: {
-          code: 'INTERNAL_ERROR',
-          message: 'Error al obtener usuario'
-        }
-      });
+      return handleError(res, error, 'UserController.getById');
     }
   }
 
   static async create(req, res) {
     try {
-      const { email, password, role } = req.body;
-      
+      const { email, password, role, first_name, last_name, dni, address, phone,
+              emergency_contact_name, emergency_contact_phone } = req.body;
+
       const existingUser = await User.findByEmail(email);
       if (existingUser) {
         return res.status(409).json({
           success: false,
-          error: {
-            code: 'USER_EXISTS',
-            message: 'El email ya está registrado'
-          }
+          error: { code: 'USER_EXISTS', message: 'El email ya está registrado' }
         });
       }
 
-      const user = await User.create({ email, password, role });
+      const user = await User.create({
+        email, password, role, first_name, last_name, dni, address, phone,
+        emergency_contact_name, emergency_contact_phone
+      });
 
-      res.status(201).json({
-        success: true,
-        message: 'Usuario creado exitosamente',
-        data: { user }
-      });
+      res.status(201).json({ success: true, message: 'Usuario creado exitosamente', data: { user } });
     } catch (error) {
-      console.error('Create user error:', error);
-      res.status(500).json({
-        success: false,
-        error: {
-          code: 'INTERNAL_ERROR',
-          message: 'Error al crear usuario'
-        }
-      });
+      return handleError(res, error, 'UserController.create');
     }
   }
 
   static async update(req, res) {
     try {
       const { id } = req.params;
-      const updateData = req.body;
 
       const user = await User.findById(id);
       if (!user) {
         return res.status(404).json({
           success: false,
-          error: {
-            code: 'USER_NOT_FOUND',
-            message: 'Usuario no encontrado'
-          }
+          error: { code: 'USER_NOT_FOUND', message: 'Usuario no encontrado' }
         });
       }
 
-      const updatedUser = await User.update(id, updateData);
-
-      res.json({
-        success: true,
-        message: 'Usuario actualizado exitosamente',
-        data: { user: updatedUser }
-      });
+      const updatedUser = await User.update(id, req.body);
+      res.json({ success: true, message: 'Usuario actualizado exitosamente', data: { user: updatedUser } });
     } catch (error) {
-      console.error('Update user error:', error);
-      res.status(500).json({
-        success: false,
-        error: {
-          code: 'INTERNAL_ERROR',
-          message: 'Error al actualizar usuario'
-        }
-      });
+      return handleError(res, error, 'UserController.update');
     }
   }
 
@@ -131,14 +79,10 @@ class UserController {
     try {
       const { id } = req.params;
 
-      // No permitir eliminar al mismo usuario
       if (id === req.user.id) {
         return res.status(400).json({
           success: false,
-          error: {
-            code: 'CANNOT_DELETE_SELF',
-            message: 'No puedes eliminar tu propio usuario'
-          }
+          error: { code: 'CANNOT_DELETE_SELF', message: 'No puedes eliminar tu propio usuario' }
         });
       }
 
@@ -146,28 +90,14 @@ class UserController {
       if (!user) {
         return res.status(404).json({
           success: false,
-          error: {
-            code: 'USER_NOT_FOUND',
-            message: 'Usuario no encontrado'
-          }
+          error: { code: 'USER_NOT_FOUND', message: 'Usuario no encontrado' }
         });
       }
 
       await User.delete(id);
-
-      res.json({
-        success: true,
-        message: 'Usuario desactivado exitosamente'
-      });
+      res.json({ success: true, message: 'Usuario desactivado exitosamente' });
     } catch (error) {
-      console.error('Delete user error:', error);
-      res.status(500).json({
-        success: false,
-        error: {
-          code: 'INTERNAL_ERROR',
-          message: 'Error al eliminar usuario'
-        }
-      });
+      return handleError(res, error, 'UserController.delete');
     }
   }
 }

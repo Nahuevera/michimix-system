@@ -7,7 +7,8 @@ import {
   Users, 
   BarChart3,
   LogOut,
-  UserCog 
+  UserCog,
+  AlertTriangle  
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -23,7 +24,8 @@ const Sidebar = () => {
     { path: '/admin/customers', icon: Users, label: 'Clientes' },
     { path: '/admin/reports', icon: BarChart3, label: 'Reportes' },
     { path: '/admin/users', icon: UserCog, label: 'Usuarios' }, // Agregar esta línea
-
+    { path: '/admin/stock-alerts', icon: AlertTriangle,label: 'Alertas de Stock'},
+    {path: '/admin/raw-materials', icon: Package, label: 'Insumos'} // Agregar esta línea
   ];
 
   const isActive = (path) => {

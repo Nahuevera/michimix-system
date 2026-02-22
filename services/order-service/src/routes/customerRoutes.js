@@ -1,8 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const customerController = require('../controllers/customerController');
-const authMiddleware = require('../middleware/authMiddleware');
-
+const { authenticate, authorize } = require('@michimix/middlewares');
 // ✅  - Deben ir ANTES de las rutas con :id
 router.get('/address/autocomplete', customerController.autocompleteAddress);
 router.get('/address/details', customerController.getAddressDetails);
@@ -10,7 +9,7 @@ router.post('/address/validate', customerController.validateAddress);
 
 
 // Todas las rutas requieren autenticación
-router.use(authMiddleware);
+router.use(authenticate);
 
 // Rutas de clientes
 router.post('/', customerController.create);

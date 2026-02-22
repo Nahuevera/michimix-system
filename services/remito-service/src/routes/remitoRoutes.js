@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const remitoController = require('../controllers/Remitocontroller');
-const authMiddleware = require('../middleware/authMiddleware');
+const { authenticate, authorize } = require('@michimix/middlewares');
 
 // Todas las rutas requieren autenticación
-router.use(authMiddleware);
+router.use(authenticate);
 
 /**
  * POST /api/remito/generate-pdf

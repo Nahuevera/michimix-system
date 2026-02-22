@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const inventoryMovementController = require('../controllers/inventoryMovementController');
-const authMiddleware = require('../middleware/authMiddleware');
+const { authenticate, authorize } = require('@michimix/middlewares');
 
 // Todas las rutas requieren autenticación
-router.use(authMiddleware);
+router.use(authenticate);
 
 router.get('/', inventoryMovementController.list);
 router.get('/product/:productId', inventoryMovementController.listByProduct);

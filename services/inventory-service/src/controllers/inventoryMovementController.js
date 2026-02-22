@@ -1,8 +1,8 @@
 const InventoryMovement = require('../models/InventoryMovement');
 const Product = require('../models/Product');
+const { handleError } = require('@michimix/middlewares');
 
 class InventoryMovementController {
-  // Listar movimientos
   async list(req, res) {
     try {
       const { page = 1, limit = 10, type, product_id } = req.query;
@@ -16,12 +16,10 @@ class InventoryMovementController {
 
       res.json(result);
     } catch (error) {
-      console.error('Error listing movements:', error);
-      res.status(500).json({ error: error.message });
+      return handleError(res, error, 'InventoryMovementController.list');
     }
   }
 
-  // Movimientos por producto
   async listByProduct(req, res) {
     try {
       const { productId } = req.params;
@@ -39,12 +37,10 @@ class InventoryMovementController {
 
       res.json(result);
     } catch (error) {
-      console.error('Error listing movements:', error);
-      res.status(500).json({ error: error.message });
+      return handleError(res, error, 'InventoryMovementController.listByProduct');
     }
   }
 
-  // Obtener movimiento por ID
   async getById(req, res) {
     try {
       const { id } = req.params;
@@ -57,8 +53,7 @@ class InventoryMovementController {
 
       res.json(movement);
     } catch (error) {
-      console.error('Error getting movement:', error);
-      res.status(500).json({ error: error.message });
+      return handleError(res, error, 'InventoryMovementController.getById');
     }
   }
 }

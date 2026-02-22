@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const productionController = require('../controllers/productionController');
-const authMiddleware = require('../middleware/authMiddleware');
+const { authenticate, authorize } = require('@michimix/middlewares');
 
 // Todas las rutas requieren autenticación
-router.use(authMiddleware);
+router.use(authenticate);
 
 router.post('/', productionController.create);
 router.get('/', productionController.list);

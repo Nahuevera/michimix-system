@@ -38,6 +38,8 @@ import {
   AreaChart
 } from 'recharts';
 import { orderService, inventoryService, factoryService } from '../../services/api';
+import * as XLSX from 'xlsx';
+
 
 const Reports = () => {
   const [dateRange, setDateRange] = useState('month');
@@ -224,61 +226,62 @@ const Reports = () => {
     };
   };
 
-  const handleExportReport = () => {
-    const reportData = {
-      fecha: new Date().toLocaleDateString('es-AR'),
-      periodo: {
-        week: 'Última Semana',
-        month: 'Último Mes',
-        year: 'Último Año',
-        all: 'Todo el Tiempo'
-      }[dateRange],
-      ventas_totales: stats.revenue,
-      ordenes_totales: stats.orders?.total_orders || 0,
-      valor_promedio: stats.averageOrderValue,
-      productos_activos: stats.inventory?.active_products || 0,
-      stock_bajo: stats.inventory?.low_stock_products || 0,
-      produccion_pendiente: stats.production?.pending_orders || 0,
-      produccion_progreso: stats.production?.in_progress_orders || 0,
-      produccion_completada: stats.production?.completed_orders || 0
-    };
+const handleExportReport = () => {
+  const wb = XLSX.utils.book_new();
 
-    const csv = [
-      ['Reporte Ejecutivo MichiMix'],
-      ['Fecha de Generación', reportData.fecha],
-      ['Período Analizado', reportData.periodo],
-      [''],
-      ['=== VENTAS Y ÓRDENES ==='],
-      ['Métrica', 'Valor'],
-      ['Ventas Totales', `$${reportData.ventas_totales.toLocaleString('es-AR')}`],
-      ['Órdenes Totales', reportData.ordenes_totales],
-      ['Valor Promedio por Orden', `$${reportData.valor_promedio.toLocaleString('es-AR')}`],
-      ['Crecimiento de Ventas', `${stats.revenueGrowth.toFixed(1)}%`],
-      ['Crecimiento de Órdenes', `${stats.ordersGrowth.toFixed(1)}%`],
-      [''],
-      ['=== INVENTARIO ==='],
-      ['Productos Activos', reportData.productos_activos],
-      ['Productos con Stock Bajo', reportData.stock_bajo],
-      ['Valor Total Inventario', `$${(stats.inventory?.total_inventory_value || 0).toLocaleString('es-AR')}`],
-      [''],
-      ['=== PRODUCCIÓN ==='],
-      ['Órdenes Pendientes', reportData.produccion_pendiente],
-      ['Órdenes en Progreso', reportData.produccion_progreso],
-      ['Órdenes Completadas', reportData.produccion_completada],
-      [''],
-      ['=== TOP CLIENTES ==='],
-      ['Cliente', 'Total Compras', 'N° Órdenes'],
-      ...stats.topCustomers.map(c => [c.name, `$${c.total.toLocaleString('es-AR')}`, c.orders])
-    ].map(row => row.join(',')).join('\n');
+  // ✅ Hoja de Resumen
+  const summaryData = [
+    { 'Métrica': 'Fecha de Reporte', 'Valor': new Date().toLocaleString('es-AR') },
+    { 'Métrica': 'Período', 'Valor': { week: 'Última Semana', month: 'Último Mes', year: 'Último Año', all: 'Todo el Tiempo' }[dateRange] },
+    { 'Métrica': 'Ventas Totales', 'Valor': `$${stats.revenue.toLocaleString('es-AR')}` },
+    { 'Métrica': 'Órdenes Totales', 'Valor': stats.orders?.total_orders || 0 },
+    { 'Métrica': 'Valor Promedio por Orden', 'Valor': `$${stats.averageOrderValue.toLocaleString('es-AR')}` },
+    { 'Métrica': 'Crecimiento de Ventas', 'Valor': `${stats.revenueGrowth.toFixed(1)}%` },
+    { 'Métrica': 'Crecimiento de Órdenes', 'Valor': `${stats.ordersGrowth.toFixed(1)}%` },
+    { 'Métrica': 'Productos Activos', 'Valor': stats.inventory?.active_products || 0 },
+    { 'Métrica': 'Productos con Stock Bajo', 'Valor': stats.inventory?.low_stock_products || 0 },
+    { 'Métrica': 'Valor Total Inventario', 'Valor': `$${(stats.inventory?.total_inventory_value || 0).toLocaleString('es-AR')}` },
+    { 'Métrica': 'Producción Pendiente', 'Valor': stats.production?.pending_orders || 0 },
+    { 'Métrica': 'Producción en Progreso', 'Valor': stats.production?.in_progress_orders || 0 },
+    { 'Métrica': 'Producción Completada', 'Valor': stats.production?.completed_orders || 0 },
+  ];
 
-    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `reporte-michimix-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
-  };
+  const wsSummary = XLSX.utils.json_to_sheet(summaryData);
+  wsSummary['!cols'] = [{ wch: 35 }, { wch: 25 }];
+  XLSX.utils.book_append_sheet(wb, wsSummary, 'Resumen');
+
+  // ✅ Hoja de Top Clientes
+  if (stats.topCustomers.length > 0) {
+    const topCustomersData = stats.topCustomers.map((c, i) => ({
+      '#': i + 1,
+      'Cliente': c.name,
+      'Total Compras': `$${c.total.toLocaleString('es-AR')}`,
+      'N° Órdenes': c.orders
+    }));
+
+    const wsCustomers = XLSX.utils.json_to_sheet(topCustomersData);
+    wsCustomers['!cols'] = [{ wch: 5 }, { wch: 30 }, { wch: 20 }, { wch: 12 }];
+    XLSX.utils.book_append_sheet(wb, wsCustomers, 'Top Clientes');
+  }
+
+  // ✅ Hoja de Ventas por Mes
+  if (stats.salesByMonth.length > 0) {
+    const salesData = stats.salesByMonth.map(m => ({
+      'Mes': m.month,
+      'Ventas': `$${m.ventas.toLocaleString('es-AR')}`,
+      'Órdenes': m.ordenes,
+      'Promedio por Orden': `$${m.promedio.toLocaleString('es-AR')}`
+    }));
+
+    const wsSales = XLSX.utils.json_to_sheet(salesData);
+    wsSales['!cols'] = [{ wch: 15 }, { wch: 20 }, { wch: 10 }, { wch: 22 }];
+    XLSX.utils.book_append_sheet(wb, wsSales, 'Ventas por Mes');
+  }
+
+  // ✅ Descargar
+  const fecha = new Date().toISOString().split('T')[0];
+  XLSX.writeFile(wb, `reporte-michimix-${fecha}.xlsx`);
+};
 
   if (loading) {
     return (
@@ -380,7 +383,7 @@ const Reports = () => {
                 className="flex items-center justify-center space-x-2 px-6 py-3 bg-gradient-to-r from-pink-500 to-pink-600 hover:from-pink-600 hover:to-pink-700 text-white rounded-xl font-medium transition-all transform hover:scale-105 shadow-lg"
               >
                 <Download size={18} />
-                <span>Exportar CSV</span>
+                <span>Exportar Excel</span>
               </button>
             </div>
           </div>

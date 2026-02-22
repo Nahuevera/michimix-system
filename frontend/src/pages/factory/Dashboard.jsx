@@ -10,9 +10,10 @@ import {
   Calendar,
   User,
   Hash,
-  AlertCircle
+  AlertCircle,
+  X
 } from 'lucide-react';
-import { factoryService, orderService } from '../../services/api';
+import { factoryService } from '../../services/api';
 import { useNotifications } from '../../contexts/NotificationContext';
 
 const FactoryDashboardTable = () => {
@@ -20,13 +21,15 @@ const FactoryDashboardTable = () => {
   const { unreadCount } = useNotifications();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
-    approvedOrders: 0,
+    pendingOrders: 0,
     inProduction: 0,
     completedToday: 0
   });
   const [approvedOrders, setApprovedOrders] = useState([]);
   const [expandedRow, setExpandedRow] = useState(null);
   const [actionLoading, setActionLoading] = useState(null);
+  const [toast, setToast] = useState(null); // ✅ NUEVO
+  const [showConfirmModal, setShowConfirmModal] = useState(null); // ✅ NUEVO
 
   useEffect(() => {
     loadData();
@@ -34,76 +37,78 @@ const FactoryDashboardTable = () => {
     return () => clearInterval(interval);
   }, []);
 
-const loadData = async () => {
-  try {
-    setLoading(true);
+  // ✅ NUEVO: Función para mostrar toast
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
 
-    // ✅ Órdenes PENDING (esperando ser iniciadas por Factory)
-    const pendingData = await factoryService.getProductionOrders({ 
-      page: 1, 
-      limit: 100,
-      status: 'PENDING'
-    });
+  const loadData = async () => {
+    try {
+      setLoading(true);
 
-    // Órdenes EN PRODUCCIÓN (para stats)
-    const inProgressData = await factoryService.getProductionOrders({ 
-      page: 1, 
-      limit: 100,
-      status: 'IN_PROGRESS'
-    });
+      // Órdenes PENDING (esperando ser iniciadas por Factory)
+      const pendingData = await factoryService.getProductionOrders({ 
+        page: 1, 
+        limit: 100,
+        status: 'PENDING'
+      });
 
-    // Órdenes COMPLETADAS HOY (para stats)
-    const completedData = await factoryService.getProductionOrders({ 
-      page: 1, 
-      limit: 100,
-      status: 'COMPLETED'
-    });
+      // Órdenes EN PRODUCCIÓN (para stats)
+      const inProgressData = await factoryService.getProductionOrders({ 
+        page: 1, 
+        limit: 100,
+        status: 'IN_PROGRESS'
+      });
 
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const completedToday = completedData.productionOrders.filter(o => 
-      new Date(o.completed_at) >= today
-    );
+      // Órdenes COMPLETADAS HOY (para stats)
+      const completedData = await factoryService.getProductionOrders({ 
+        page: 1, 
+        limit: 100,
+        status: 'COMPLETED'
+      });
 
-    setStats({
-      pendingOrders: pendingData.productionOrders.length,
-      inProduction: inProgressData.productionOrders.length,
-      completedToday: completedToday.length
-    });
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const completedToday = completedData.productionOrders.filter(o => 
+        new Date(o.completed_at) >= today
+      );
 
-    // ✅ Mostrar órdenes PENDING en la tabla
-    setApprovedOrders(pendingData.productionOrders);
+      setStats({
+        pendingOrders: pendingData.productionOrders.length,
+        inProduction: inProgressData.productionOrders.length,
+        completedToday: completedToday.length
+      });
 
-  } catch (error) {
-    console.error('Error loading data:', error);
-  } finally {
-    setLoading(false);
-  }
-};
+      setApprovedOrders(pendingData.productionOrders);
 
-const handleStartProduction = async (orderId) => {
-  if (!confirm('¿Iniciar producción de esta orden?')) return;
-  
-  try {
-    setActionLoading(orderId);
-    
-    // ✅ AHORA SÍ inicia la producción manualmente
-    await factoryService.startProduction(orderId);
-    
-    // Refrescar datos
-    await loadData();
-    
-  } catch (error) {
-    console.error('Error starting production:', error);
-    alert('Error al iniciar producción: ' + (error.response?.data?.error || error.message));
-  } finally {
-    setActionLoading(null);
-  }
-};
+    } catch (error) {
+      console.error('Error loading data:', error);
+      showToast('Error al cargar datos', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-const handleViewProduction = (orderNumber) => {
-  navigate(`/factory/production?search=${orderNumber}`);
-};
+  // ✅ MODIFICADO: Con toast y modal
+  const handleStartProduction = async (orderId) => {
+    try {
+      setActionLoading(orderId);
+      setShowConfirmModal(null);
+      
+      await factoryService.startProduction(orderId);
+      
+      showToast('Producción iniciada exitosamente', 'success');
+      await loadData();
+      
+    } catch (error) {
+      console.error('Error starting production:', error);
+      showToast(error.response?.data?.error || 'Error al iniciar producción', 'error');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -117,12 +122,67 @@ const handleViewProduction = (orderNumber) => {
 
   return (
     <div className="space-y-6">
+      {/* ✅ NUEVO: Toast Notification */}
+      {toast && (
+        <div className={`fixed bottom-6 right-6 ${
+          toast.type === 'success' 
+            ? 'bg-gradient-to-r from-green-500 to-green-600' 
+            : 'bg-gradient-to-r from-red-500 to-red-600'
+        } text-white px-6 py-4 rounded-xl shadow-2xl flex items-center space-x-3 z-50 animate-slide-in`}>
+          {toast.type === 'success' ? <CheckCircle size={24} /> : <AlertCircle size={24} />}
+          <span className="font-medium">{toast.message}</span>
+          <button onClick={() => setToast(null)} className="p-1 hover:bg-white/20 rounded-lg transition-colors">
+            <X size={20} />
+          </button>
+        </div>
+      )}
+
+      {/* ✅ NUEVO: Modal de Confirmación */}
+      {showConfirmModal && (
+        <div 
+          className="fixed inset-0 flex items-center justify-center p-4 z-50"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+          onClick={() => setShowConfirmModal(null)}
+        >
+          <div 
+            className="bg-white rounded-2xl max-w-md w-full shadow-2xl transform transition-all"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-8 text-center">
+              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Play className="text-blue-600" size={32} />
+              </div>
+              <h3 className="text-2xl font-bold text-gray-900 mb-3">Iniciar Producción</h3>
+              <p className="text-gray-600 mb-2">¿Confirmar el inicio de producción de esta orden?</p>
+              <p className="text-sm text-gray-500 mb-6 font-mono">
+                {showConfirmModal.order_number}
+              </p>
+
+              <div className="flex space-x-3">
+                <button 
+                  onClick={() => setShowConfirmModal(null)} 
+                  className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-all"
+                >
+                  Cancelar
+                </button>
+                <button 
+                  onClick={() => handleStartProduction(showConfirmModal.id)} 
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-xl font-semibold shadow-lg transition-all"
+                >
+                  Confirmar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="bg-gradient-to-r from-purple-600 to-blue-600 rounded-2xl shadow-xl p-8 text-white">
         <h1 className="text-3xl font-bold mb-2">Panel de Producción 🏭</h1>
         <p className="text-purple-100 text-lg">
-          {stats.approvedOrders > 0 
-            ? `${stats.approvedOrders} orden${stats.approvedOrders !== 1 ? 'es' : ''} lista${stats.approvedOrders !== 1 ? 's' : ''} para iniciar producción`
+          {stats.pendingOrders > 0 
+            ? `${stats.pendingOrders} orden${stats.pendingOrders !== 1 ? 'es' : ''} lista${stats.pendingOrders !== 1 ? 's' : ''} para iniciar producción`
             : '¡Sin órdenes pendientes de inicio!'
           }
         </p>
@@ -130,19 +190,17 @@ const handleViewProduction = (orderNumber) => {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Órdenes Aprobadas (listas para iniciar) */}
         <div className="bg-yellow-50 rounded-xl p-6 border-2 border-yellow-200 hover:shadow-lg transition-shadow">
           <div className="flex items-center justify-between mb-2">
             <div>
               <p className="text-sm text-yellow-600 font-semibold mb-1">Listas para Iniciar</p>
-              <p className="text-4xl font-bold text-yellow-700">{stats.approvedOrders}</p>
+              <p className="text-4xl font-bold text-yellow-700">{stats.pendingOrders}</p>
             </div>
             <AlertCircle className="text-yellow-600" size={48} />
           </div>
           <p className="text-xs text-yellow-600 mt-2">Órdenes aprobadas pendientes de inicio</p>
         </div>
 
-        {/* En Producción */}
         <div className="bg-blue-50 rounded-xl p-6 border-2 border-blue-200 hover:shadow-lg transition-shadow cursor-pointer"
              onClick={() => navigate('/factory/production?status=IN_PROGRESS')}>
           <div className="flex items-center justify-between mb-2">
@@ -155,7 +213,6 @@ const handleViewProduction = (orderNumber) => {
           <p className="text-xs text-blue-600 mt-2">Click para ver →</p>
         </div>
 
-        {/* Completadas Hoy */}
         <div className="bg-green-50 rounded-xl p-6 border-2 border-green-200 hover:shadow-lg transition-shadow">
           <div className="flex items-center justify-between mb-2">
             <div>
@@ -211,7 +268,6 @@ const handleViewProduction = (orderNumber) => {
                   return (
                     <>
                       <tr key={order.id} className="hover:bg-yellow-50 transition-colors">
-                        {/* Expand Button */}
                         <td className="px-6 py-4">
                           <button
                             onClick={() => setExpandedRow(isExpanded ? null : order.id)}
@@ -221,14 +277,12 @@ const handleViewProduction = (orderNumber) => {
                           </button>
                         </td>
 
-                        {/* Order Number */}
                         <td className="px-6 py-4">
                           <span className="font-mono font-semibold text-purple-600">
                             {order.order_number}
                           </span>
                         </td>
 
-                        {/* Customer */}
                         <td className="px-6 py-4">
                           <div>
                             <p className="font-semibold text-gray-900">{order.customer_name}</p>
@@ -236,7 +290,6 @@ const handleViewProduction = (orderNumber) => {
                           </div>
                         </td>
 
-                        {/* Product Count */}
                         <td className="px-6 py-4 text-center">
                           <span className="inline-flex items-center px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-semibold">
                             <Package size={14} className="mr-1" />
@@ -244,14 +297,12 @@ const handleViewProduction = (orderNumber) => {
                           </span>
                         </td>
 
-                        {/* Total */}
                         <td className="px-6 py-4 text-right">
                           <span className="text-lg font-bold text-gray-900">
                             ${parseFloat(order.total).toLocaleString('es-AR')}
                           </span>
                         </td>
 
-                        {/* Approved At */}
                         <td className="px-6 py-4">
                           <span className="text-sm text-gray-600">
                             {new Date(order.approved_at || order.updated_at).toLocaleString('es-AR', {
@@ -263,33 +314,32 @@ const handleViewProduction = (orderNumber) => {
                           </span>
                         </td>
 
-                        {/* Action */}
+                        {/* ✅ MODIFICADO: Botón con modal */}
                         <td className="px-6 py-4">
                           <div className="flex items-center justify-center">
-<button
-  onClick={() => handleStartProduction(order.id)}
-  disabled={actionLoading === order.id}
-  className="px-4 py-2 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-lg font-medium transition-all shadow-md hover:shadow-lg flex items-center space-x-2 disabled:opacity-50"
->
-  {actionLoading === order.id ? (
-    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-  ) : (
-    <>
-      <Play size={16} />
-      <span>Iniciar Producción</span>
-    </>
-  )}
-</button>
+                            <button
+                              onClick={() => setShowConfirmModal(order)}
+                              disabled={actionLoading === order.id}
+                              className="px-4 py-2 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-lg font-medium transition-all shadow-md hover:shadow-lg flex items-center space-x-2 disabled:opacity-50"
+                            >
+                              {actionLoading === order.id ? (
+                                <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                              ) : (
+                                <>
+                                  <Play size={16} />
+                                  <span>Iniciar Producción</span>
+                                </>
+                              )}
+                            </button>
                           </div>
                         </td>
                       </tr>
 
-                      {/* Expanded Row - Products */}
+                      {/* Expanded Row */}
                       {isExpanded && (
                         <tr className="bg-gradient-to-r from-yellow-50 to-orange-50">
                           <td colSpan="7" className="px-6 py-6">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                              {/* Product List */}
                               <div>
                                 <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
                                   <Package size={16} className="mr-2 text-purple-600" />
@@ -314,7 +364,6 @@ const handleViewProduction = (orderNumber) => {
                                 </div>
                               </div>
 
-                              {/* Order Info */}
                               <div>
                                 <h4 className="text-sm font-bold text-gray-700 mb-3">Información de la Orden</h4>
                                 <div className="space-y-2 text-sm bg-white p-4 rounded-lg border border-yellow-200">

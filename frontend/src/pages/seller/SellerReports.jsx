@@ -321,7 +321,7 @@ const SellerReports = () => {
             <div className="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
           </div>
 
-          {/* <div className="relative overflow-hidden rounded-2xl bg-white shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
+          <div className="relative overflow-hidden rounded-2xl bg-white shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
             <div className="absolute inset-0 bg-gradient-to-br from-green-500 to-green-600 opacity-5"></div>
             <div className="relative p-6">
               <div className="flex items-start justify-between mb-4">
@@ -329,7 +329,7 @@ const SellerReports = () => {
                   <DollarSign size={24} className="text-white" />
                 </div>
               </div>
-              {/* <div>
+              <div>
                 <p className="text-sm font-medium text-gray-600 mb-2">Ingresos Totales</p>
                 <p className="text-3xl md:text-4xl font-bold text-gray-900">
                   ${stats.totalRevenue.toLocaleString('es-AR')}
@@ -337,7 +337,7 @@ const SellerReports = () => {
               </div> 
             </div>
             <div className="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
-          </div> */}
+          </div>
 
           <div className="relative overflow-hidden rounded-2xl bg-white shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
             <div className="absolute inset-0 bg-gradient-to-br from-orange-500 to-orange-600 opacity-5"></div>

@@ -1,858 +1,313 @@
+// src/api/api.js
+// Una sola instancia axios → gateway en :3000
+// El gateway hace pathRewrite solo para inventory, factory y remitos.
+// Orders, auth, stock, notifications NO necesitan rewrite — sus paths coinciden.
 
-
-// import axios from 'axios';
-
-// const API_BASE_URL = 'http://localhost';
-
-// // Instancias de Axios para cada servicio
-// const authAPI = axios.create({
-//   baseURL: `${API_BASE_URL}:3001/api`,
-//   headers: { 'Content-Type': 'application/json' }
-// });
-
-// const orderAPI = axios.create({
-//   baseURL: `${API_BASE_URL}:3002/api`,
-//   headers: { 'Content-Type': 'application/json' }
-// });
-
-// const inventoryAPI = axios.create({
-//   baseURL: `${API_BASE_URL}:3003/api`,
-//   headers: { 'Content-Type': 'application/json' }
-// });
-
-// const stockAPI = axios.create({
-//   baseURL: `${API_BASE_URL}:3009/api`,
-//   headers: { 'Content-Type': 'application/json' }
-// });
-
-// const factoryAPI = axios.create({
-//   baseURL: `${API_BASE_URL}:3004/api`,
-//   headers: { 'Content-Type': 'application/json' }
-// });
-
-// // Interceptor para agregar token a todas las peticiones
-// const addAuthInterceptor = (api) => {
-//   api.interceptors.request.use(
-//     (config) => {
-//       const token = localStorage.getItem('token');
-//       if (token) {
-//         config.headers.Authorization = `Bearer ${token}`;
-//       }
-//       return config;
-//     },
-//     (error) => Promise.reject(error)
-//   );
-
-//   api.interceptors.response.use(
-//     (response) => response,
-//     (error) => {
-//       if (error.response?.status === 401) {
-//         localStorage.removeItem('token');
-//         localStorage.removeItem('user');
-//         window.location.href = '/login';
-//       }
-//       return Promise.reject(error);
-//     }
-//   );
-// };
-
-// // Agregar interceptores a todas las instancias
-// [authAPI, orderAPI, inventoryAPI, stockAPI, factoryAPI].forEach(addAuthInterceptor);
-
-// // ============================================
-// // AUTH SERVICE
-// // ============================================
-// export const authService = {
-//   // Autenticación
-//   login: async (email, password) => {
-//     const { data } = await authAPI.post('/auth/login', { email, password });
-//     return data;
-//   },
-
-//   register: async (email, password, role) => {
-//     const { data } = await authAPI.post('/auth/register', { email, password, role });
-//     return data;
-//   },
-
-//   logout: async () => {
-//     const { data } = await authAPI.post('/auth/logout');
-//     return data;
-//   },
-
-//   getCurrentUser: async () => {
-//     const { data } = await authAPI.get('/auth/me');
-//     return data;
-//   },
-
-//   // Gestión de usuarios (solo ADMIN)
-//   getUsers: async () => {
-//     const { data } = await authAPI.get('/users');
-//     return data;
-//   },
-
-//   getUser: async (id) => {
-//     const { data } = await authAPI.get(`/users/${id}`);
-//     return data;
-//   },
-
-//   createUser: async (userData) => {
-//     const { data } = await authAPI.post('/users', userData);
-//     return data;
-//   },
-
-//   updateUser: async (id, userData) => {
-//     const { data } = await authAPI.put(`/users/${id}`, userData);
-//     return data;
-//   },
-
-//   deleteUser: async (id) => {
-//     const { data } = await authAPI.delete(`/users/${id}`);
-//     return data;
-//   }
-// };
-
-// // ============================================
-// // ORDER SERVICE
-// // ============================================
-// export const orderService = {
-//   // Clientes
-//   getCustomers: async (params) => {
-//     const { data } = await orderAPI.get('/customers', { params });
-//     return data;
-//   },
-
-//   createCustomer: async (customer) => {
-//     const { data } = await orderAPI.post('/customers', customer);
-//     return data;
-//   },
-
-//   searchCustomers: async (query) => {
-//     const { data } = await orderAPI.get(`/customers/search?q=${query}`);
-//     return data;
-//   },
-
-//   updateCustomer: async (id, customerData) => {
-//     const { data } = await orderAPI.put(`/customers/${id}`, customerData);
-//     return data;
-//   },
-
-//   // Órdenes
-//   getOrders: async (params) => {
-//     const { data } = await orderAPI.get('/orders', { params });
-//     return data;
-//   },
-
-//   getOrder: async (id) => {
-//     const { data } = await orderAPI.get(`/orders/${id}`);
-//     return data;
-//   },
-
-//   createOrder: async (order) => {
-//     const { data } = await orderAPI.post('/orders', order);
-//     return data;
-//   },
-
-//   updateOrderStatus: async (id, status, notes) => {
-//     const { data } = await orderAPI.patch(`/orders/${id}/status`, { status, notes });
-//     return data;
-//   },
-
-//   getOrderStats: async () => {
-//     const { data } = await orderAPI.get('/orders/stats');
-//     return data;
-//   }
-// };
-
-// // ============================================
-// // INVENTORY SERVICE (Catálogo de productos)
-// // ============================================
-// export const inventoryService = {
-//   getProducts: async (params) => {
-//     const { data } = await inventoryAPI.get('/products', { params });
-//     return data;
-//   },
-
-//   getProduct: async (id) => {
-//     const { data } = await inventoryAPI.get(`/products/${id}`);
-//     return data;
-//   },
-
-//   createProduct: async (product) => {
-//     const { data } = await inventoryAPI.post('/products', product);
-//     return data;
-//   },
-
-//   updateProduct: async (id, product) => {
-//     const { data } = await inventoryAPI.put(`/products/${id}`, product);
-//     return data;
-//   },
-
-//   updateStock: async (id, quantity, type) => {
-//     const { data } = await inventoryAPI.patch(`/products/${id}/stock`, { quantity, type });
-//     return data;
-//   },
-
-//   searchProducts: async (query) => {
-//     const { data } = await inventoryAPI.get(`/products/search?q=${query}`);
-//     return data;
-//   },
-
-//   getCategories: async () => {
-//     const { data } = await inventoryAPI.get('/products/categories');
-//     return data;
-//   },
-
-//   getLowStockProducts: async () => {
-//     const { data } = await inventoryAPI.get('/products/low-stock');
-//     return data;
-//   },
-
-//   getInventoryStats: async () => {
-//     const { data } = await inventoryAPI.get('/products/stats');
-//     return data;
-//   },
-
-//   getInventoryMovements: async (params) => {
-//     const { data } = await inventoryAPI.get('/inventory-movements', { params });
-//     return data;
-//   }
-// };
-
-// // ============================================
-// // STOCK SERVICE (Gestión de inventario)
-// // ============================================
-// export const stockService = {
-//   // Consultas de stock
-//   getAllStockLevels: async (filters) => {
-//     const { data } = await stockAPI.get('/stock', { params: filters });
-//     return data;
-//   },
-
-//   getProductStock: async (productId) => {
-//     const { data } = await stockAPI.get(`/stock/${productId}`);
-//     return data;
-//   },
-
-//   checkAvailability: async (items) => {
-//     const { data } = await stockAPI.post('/stock/check-availability', { items });
-//     return data;
-//   },
-
-//   // Movimientos manuales de stock
-// addStock: async (productId, quantity, reason) => {
-//   const token = localStorage.getItem('token');
-  
-//   // ✅ Solo enviar reason si tiene contenido
-//   const payload = { quantity };
-//   if (reason && reason.trim()) {
-//     payload.reason = reason;
-//   }
-  
-//   const { data } = await stockAPI.post(
-//     `/stock/${productId}/add`, 
-//     payload,
-//     {
-//       headers: {
-//         'Authorization': `Bearer ${token}`
-//       }
-//     }
-//   );
-//   return data;
-// },
-
-// subtractStock: async (productId, quantity, reason) => {
-//   const token = localStorage.getItem('token');
-  
-//   // ✅ Solo enviar reason si tiene contenido
-//   const payload = { quantity };
-//   if (reason && reason.trim()) {
-//     payload.reason = reason;
-//   }
-  
-//   const { data } = await stockAPI.post(
-//     `/stock/${productId}/subtract`, 
-//     payload,
-//     {
-//       headers: {
-//         'Authorization': `Bearer ${token}`
-//       }
-//     }
-//   );
-//   return data;
-// },
-
-// setStock: async (productId, quantity, reason) => {
-//   const token = localStorage.getItem('token');
-  
-//   // ✅ Solo enviar reason si tiene contenido
-//   const payload = { quantity };
-//   if (reason && reason.trim()) {
-//     payload.reason = reason;
-//   }
-  
-//   const { data } = await stockAPI.post(
-//     `/stock/${productId}/set`, 
-//     payload,
-//     {
-//       headers: {
-//         'Authorization': `Bearer ${token}`
-//       }
-//     }
-//   );
-//   return data;
-// },
-
-//   // Reservas de stock (para órdenes)
-//   reserveStock: async (items, orderId) => {
-//     const { data } = await stockAPI.post('/stock/reserve', { items, order_id: orderId });
-//     return data;
-//   },
-
-//   releaseStock: async (items, orderId, reason) => {
-//     const { data } = await stockAPI.post('/stock/release', { items, order_id: orderId, reason });
-//     return data;
-//   },
-
-//   // Historial y reportes
-//   getMovementHistory: async (productId, filters) => {
-//     const { data } = await stockAPI.get(`/stock/${productId}/history`, { params: filters });
-//     return data;
-//   },
-
-//   getStats: async () => {
-//     const { data } = await stockAPI.get('/stock/stats');
-//     return data;
-//   },
-
-//   getLowStock: async () => {
-//     const { data } = await stockAPI.get('/stock/low-stock');
-//     return data;
-//   },
-
-//   getAlerts: async () => {
-//     const { data } = await stockAPI.get('/stock/alerts');
-//     return data;
-//   }
-// };
-
-
-// // ============================================
-// // FACTORY SERVICE
-// // ============================================
-// export const factoryService = {
-//   // Órdenes de Producción
-//   getProductionOrders: async (params) => {
-//     const { data } = await factoryAPI.get('/production-orders', { params });
-//     return data;
-//   },
-
-//   getProductionOrder: async (id) => {
-//     const { data } = await factoryAPI.get(`/production-orders/${id}`);
-//     return data;
-//   },
-
-//   createProductionOrder: async (order) => {
-//     const { data } = await factoryAPI.post('/production-orders', order);
-//     return data;
-//   },
-
-//   startProduction: async (id) => {
-//     const { data } = await factoryAPI.patch(`/production-orders/${id}/start`);
-//     return data;
-//   },
-
-//   completeProduction: async (id) => {
-//     const { data } = await factoryAPI.patch(`/production-orders/${id}/complete`);
-//     return data;
-//   },
-
-//   updateProductionItem: async (itemId, data) => {
-//     const { data: response } = await factoryAPI.patch(`/production-orders/items/${itemId}`, data);
-//     return response;
-//   },
-
-//   getProductionLogs: async (id) => {
-//     const { data } = await factoryAPI.get(`/production-orders/${id}/logs`);
-//     return data;
-//   },
-
-//   getProductionStats: async () => {
-//     const { data } = await factoryAPI.get('/production-orders/stats');
-//     return data;
-//   },
-
-//   cancelProductionOrder: async (id) => {
-//     const { data } = await factoryAPI.delete(`/production-orders/${id}`);
-//     return data;
-//   }
-// };
-
-// export default {
-//   auth: authService,
-//   orders: orderService,
-//   inventory: inventoryService,
-//   stock: stockService,
-//   factory: factoryService,
-// };
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost';
+const GATEWAY_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-// Instancias de Axios para cada servicio
-const authAPI = axios.create({
-  baseURL: `${API_BASE_URL}:3001/api`,
-  headers: { 'Content-Type': 'application/json' }
+const api = axios.create({
+  baseURL: GATEWAY_URL,
+  headers: { 'Content-Type': 'application/json' },
 });
 
-const orderAPI = axios.create({
-  baseURL: `${API_BASE_URL}:3002/api`,
-  headers: { 'Content-Type': 'application/json' }
-});
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
-const inventoryAPI = axios.create({
-  baseURL: `${API_BASE_URL}:3003/api`,
-  headers: { 'Content-Type': 'application/json' }
-});
-
-const stockAPI = axios.create({
-  baseURL: `${API_BASE_URL}:3009/api`,
-  headers: { 'Content-Type': 'application/json' }
-});
-
-const factoryAPI = axios.create({
-  baseURL: `${API_BASE_URL}:3004/api`,
-  headers: { 'Content-Type': 'application/json' }
-});
-
-// ============================================
-// NUEVO: REMITO API
-// ============================================
-const remitoAPI = axios.create({
-  baseURL: `${API_BASE_URL}:3008/api`,
-  headers: { 'Content-Type': 'application/json' }
-});
-
-// Interceptor para agregar token a todas las peticiones
-const addAuthInterceptor = (api) => {
-  api.interceptors.request.use(
-    (config) => {
-      const token = localStorage.getItem('token');
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-      return config;
-    },
-    (error) => Promise.reject(error)
-  );
-
-  api.interceptors.response.use(
-    (response) => response,
-    (error) => {
-      if (error.response?.status === 401) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        window.location.href = '/login';
-      }
-      return Promise.reject(error);
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
     }
-  );
-};
+    return Promise.reject(error);
+  }
+);
 
-// Agregar interceptores a todas las instancias
-[authAPI, orderAPI, inventoryAPI, stockAPI, factoryAPI, remitoAPI].forEach(addAuthInterceptor);
-
-// ============================================
-// AUTH SERVICE
-// ============================================
+// ============================================================
+// AUTH — /api/auth/* → auth-service /api/auth/*
+//        /api/users/* → auth-service /api/users/*
+// ============================================================
 export const authService = {
-  // Autenticación
-  login: async (email, password) => {
-    const { data } = await authAPI.post('/auth/login', { email, password });
-    return data;
-  },
+  login: (email, password) =>
+    api.post('/api/auth/login', { email, password }).then(r => r.data),
 
-  register: async (email, password, role) => {
-    const { data } = await authAPI.post('/auth/register', { email, password, role });
-    return data;
-  },
+  register: (email, password, role) =>
+    api.post('/api/auth/register', { email, password, role }).then(r => r.data),
 
-  logout: async () => {
-    const { data } = await authAPI.post('/auth/logout');
-    return data;
-  },
+  logout: () =>
+    api.post('/api/auth/logout').then(r => r.data),
 
-  getCurrentUser: async () => {
-    const { data } = await authAPI.get('/auth/me');
-    return data;
-  },
+  getCurrentUser: () =>
+    api.get('/api/auth/me').then(r => r.data),
 
-  // Gestión de usuarios (solo ADMIN)
-  getUsers: async () => {
-    const { data } = await authAPI.get('/users');
-    return data;
-  },
+  getUsers: (params) =>
+    api.get('/api/users', { params }).then(r => r.data),
 
-  getUser: async (id) => {
-    const { data } = await authAPI.get(`/users/${id}`);
-    return data;
-  },
+  getUser: (id) =>
+    api.get(`/api/users/${id}`).then(r => r.data),
 
-  createUser: async (userData) => {
-    const { data } = await authAPI.post('/users', userData);
-    return data;
-  },
+  createUser: (userData) =>
+    api.post('/api/users', userData).then(r => r.data),
 
-  updateUser: async (id, userData) => {
-    const { data } = await authAPI.put(`/users/${id}`, userData);
-    return data;
-  },
+  updateUser: (id, userData) =>
+    api.put(`/api/users/${id}`, userData).then(r => r.data),
 
-  deleteUser: async (id) => {
-    const { data } = await authAPI.delete(`/users/${id}`);
-    return data;
-  }
+  deleteUser: (id) =>
+    api.delete(`/api/users/${id}`).then(r => r.data),
 };
 
-// ============================================
-// ORDER SERVICE
-// ============================================
+// ============================================================
+// ORDERS — /api/orders/* → order-service /api/orders/*
+// Sin pathRewrite — el servicio tiene /api/orders/* igual
+// ============================================================
 export const orderService = {
-  // Clientes
-  getCustomers: async (params) => {
-    const { data } = await orderAPI.get('/customers', { params });
-    return data;
-  },
+  getCustomers: (params) =>
+    api.get('/api/customers', { params }).then(r => r.data),
 
-  createCustomer: async (customer) => {
-    const { data } = await orderAPI.post('/customers', customer);
-    return data;
-  },
+  createCustomer: (customer) =>
+    api.post('/api/customers', customer).then(r => r.data),
 
-  searchCustomers: async (query) => {
-    const { data } = await orderAPI.get(`/customers/search?q=${query}`);
-    return data;
-  },
+  searchCustomers: (query) =>
+    api.get('/api/customers/search', { params: { q: query } }).then(r => r.data),
 
-  updateCustomer: async (id, customerData) => {
-    const { data } = await orderAPI.put(`/customers/${id}`, customerData);
-    return data;
-  },
+  updateCustomer: (id, data) =>
+    api.put(`/api/customers/${id}`, data).then(r => r.data),
 
-  // Órdenes
-  getOrders: async (params) => {
-    const { data } = await orderAPI.get('/orders', { params });
-    return data;
-  },
+  getOrders: (params) =>
+    api.get('/api/orders', { params }).then(r => r.data),
 
-  getOrder: async (id) => {
-    const { data } = await orderAPI.get(`/orders/${id}`);
-    return data;
-  },
+  getOrder: (id) =>
+    api.get(`/api/orders/${id}`).then(r => r.data),
 
-  createOrder: async (order) => {
-    const { data } = await orderAPI.post('/orders', order);
-    return data;
-  },
+  createOrder: (order) =>
+    api.post('/api/orders', order).then(r => r.data),
 
-  updateOrderStatus: async (id, status, notes) => {
-    const { data } = await orderAPI.patch(`/orders/${id}/status`, { status, notes });
-    return data;
-  },
+  updateOrderStatus: (id, status, notes) =>
+    api.patch(`/api/orders/${id}/status`, { status, notes }).then(r => r.data),
 
-  getOrderStats: async () => {
-    const { data } = await orderAPI.get('/orders/stats');
-    return data;
-  }
+  getOrderStats: () =>
+    api.get('/api/orders/stats').then(r => r.data),
 };
 
-// ============================================
-// INVENTORY SERVICE (Catálogo de productos)
-// ============================================
+// ============================================================
+// INVENTORY — /api/inventory/* → con pathRewrite → /api/*
+// inventory-service tiene /api/products/* y /api/inventory-movements/*
+// ============================================================
 export const inventoryService = {
-  getProducts: async (params) => {
-    const { data } = await inventoryAPI.get('/products', { params });
-    return data;
-  },
+  getProducts: (params) =>
+    api.get('/api/inventory/products', { params }).then(r => r.data),
 
-  getProduct: async (id) => {
-    const { data } = await inventoryAPI.get(`/products/${id}`);
-    return data;
-  },
+  getProduct: (id) =>
+    api.get(`/api/inventory/products/${id}`).then(r => r.data),
 
-  createProduct: async (product) => {
-    const { data } = await inventoryAPI.post('/products', product);
-    return data;
-  },
+  createProduct: (product) =>
+    api.post('/api/inventory/products', product).then(r => r.data),
 
-  updateProduct: async (id, product) => {
-    const { data } = await inventoryAPI.put(`/products/${id}`, product);
-    return data;
-  },
+  updateProduct: (id, product) =>
+    api.put(`/api/inventory/products/${id}`, product).then(r => r.data),
 
-  updateStock: async (id, quantity, type) => {
-    const { data } = await inventoryAPI.patch(`/products/${id}/stock`, { quantity, type });
-    return data;
-  },
+  updateStock: (id, quantity, type) =>
+    api.patch(`/api/inventory/products/${id}/stock`, { quantity, type }).then(r => r.data),
 
-  searchProducts: async (query) => {
-    const { data } = await inventoryAPI.get(`/products/search?q=${query}`);
-    return data;
-  },
+  searchProducts: (query) =>
+    api.get('/api/inventory/products/search', { params: { q: query } }).then(r => r.data),
 
-  getCategories: async () => {
-    const { data } = await inventoryAPI.get('/products/categories');
-    return data;
-  },
+  getCategories: () =>
+    api.get('/api/inventory/products/categories').then(r => r.data),
 
-  getLowStockProducts: async () => {
-    const { data } = await inventoryAPI.get('/products/low-stock');
-    return data;
-  },
+  getLowStockProducts: () =>
+    api.get('/api/inventory/products/low-stock').then(r => r.data),
 
-  getInventoryStats: async () => {
-    const { data } = await inventoryAPI.get('/products/stats');
-    return data;
-  },
+  getInventoryStats: () =>
+    api.get('/api/inventory/products/stats').then(r => r.data),
 
-  getInventoryMovements: async (params) => {
-    const { data } = await inventoryAPI.get('/inventory-movements', { params });
-    return data;
-  }
+  getInventoryMovements: (params) =>
+    api.get('/api/inventory/inventory-movements', { params }).then(r => r.data),
+
+  createStockReport: (reportData) =>
+    api.post('/api/inventory/products/stock-reports', reportData).then(r => r.data),
+
+  getStockReports: (params) =>
+    api.get('/api/inventory/products/stock-reports', { params }).then(r => r.data),
+
+  getStockReport: (id) =>
+    api.get(`/api/inventory/products/stock-reports/${id}`).then(r => r.data),
+
+  updateStockReportStatus: (id, status, admin_notes) =>
+    api.patch(`/api/inventory/products/stock-reports/${id}/status`, { status, admin_notes }).then(r => r.data),
+
+  getStockReportsStats: () =>
+    api.get('/api/inventory/products/stock-reports/stats').then(r => r.data),
 };
 
-// ============================================
-// STOCK SERVICE (Gestión de inventario)
-// ============================================
+// ============================================================
+// STOCK — /api/stock/* → stock-service /api/stock/*
+// Sin pathRewrite — paths coinciden exacto
+// ============================================================
 export const stockService = {
-  // Consultas de stock
-  getAllStockLevels: async (filters) => {
-    const { data } = await stockAPI.get('/stock', { params: filters });
-    return data;
-  },
+  getAllStockLevels: (filters) =>
+    api.get('/api/stock', { params: filters }).then(r => r.data),
 
-  getProductStock: async (productId) => {
-    const { data } = await stockAPI.get(`/stock/${productId}`);
-    return data;
-  },
+  getProductStock: (productId) =>
+    api.get(`/api/stock/${productId}`).then(r => r.data),
 
-  checkAvailability: async (items) => {
-    const { data } = await stockAPI.post('/stock/check-availability', { items });
-    return data;
-  },
+  checkAvailability: (items) =>
+    api.post('/api/stock/check-availability', { items }).then(r => r.data),
 
-  // Movimientos manuales de stock
-  addStock: async (productId, quantity, reason) => {
-    const token = localStorage.getItem('token');
-    
-    const payload = { quantity };
-    if (reason && reason.trim()) {
-      payload.reason = reason;
-    }
-    
-    const { data } = await stockAPI.post(
-      `/stock/${productId}/add`, 
-      payload,
-      {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      }
-    );
-    return data;
-  },
+  addStock: (productId, quantity, reason) =>
+    api.post(`/api/stock/${productId}/add`, { quantity, ...(reason?.trim() && { reason }) }).then(r => r.data),
 
-  subtractStock: async (productId, quantity, reason) => {
-    const token = localStorage.getItem('token');
-    
-    const payload = { quantity };
-    if (reason && reason.trim()) {
-      payload.reason = reason;
-    }
-    
-    const { data } = await stockAPI.post(
-      `/stock/${productId}/subtract`, 
-      payload,
-      {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      }
-    );
-    return data;
-  },
+  subtractStock: (productId, quantity, reason) =>
+    api.post(`/api/stock/${productId}/subtract`, { quantity, ...(reason?.trim() && { reason }) }).then(r => r.data),
 
-  setStock: async (productId, quantity, reason) => {
-    const token = localStorage.getItem('token');
-    
-    const payload = { quantity };
-    if (reason && reason.trim()) {
-      payload.reason = reason;
-    }
-    
-    const { data } = await stockAPI.post(
-      `/stock/${productId}/set`, 
-      payload,
-      {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      }
-    );
-    return data;
-  },
+  setStock: (productId, quantity, reason) =>
+    api.post(`/api/stock/${productId}/set`, { quantity, ...(reason?.trim() && { reason }) }).then(r => r.data),
 
-  // Reservas de stock (para órdenes)
-  reserveStock: async (items, orderId) => {
-    const { data } = await stockAPI.post('/stock/reserve', { items, order_id: orderId });
-    return data;
-  },
+  reserveStock: (items, orderId) =>
+    api.post('/api/stock/reserve', { items, order_id: orderId }).then(r => r.data),
 
-  releaseStock: async (items, orderId, reason) => {
-    const { data } = await stockAPI.post('/stock/release', { items, order_id: orderId, reason });
-    return data;
-  },
+  releaseStock: (items, orderId, reason) =>
+    api.post('/api/stock/release', { items, order_id: orderId, reason }).then(r => r.data),
 
-  // Historial y reportes
-  getMovementHistory: async (productId, filters) => {
-    const { data } = await stockAPI.get(`/stock/${productId}/history`, { params: filters });
-    return data;
-  },
+  getMovementHistory: (productId, filters) =>
+    api.get(`/api/stock/${productId}/history`, { params: filters }).then(r => r.data),
 
-  getStats: async () => {
-    const { data } = await stockAPI.get('/stock/stats');
-    return data;
-  },
+  getStats: () =>
+    api.get('/api/stock/stats').then(r => r.data),
 
-  getLowStock: async () => {
-    const { data } = await stockAPI.get('/stock/low-stock');
-    return data;
-  },
+  getLowStock: () =>
+    api.get('/api/stock/low-stock').then(r => r.data),
 
-  getAlerts: async () => {
-    const { data } = await stockAPI.get('/stock/alerts');
-    return data;
-  }
+  getAlerts: () =>
+    api.get('/api/stock/alerts').then(r => r.data),
 };
 
-// ============================================
-// FACTORY SERVICE
-// ============================================
+// ============================================================
+// FACTORY — /api/factory/* → con pathRewrite → /api/*
+// factory-service tiene /api/production-orders/*
+// ============================================================
 export const factoryService = {
-  // Órdenes de Producción
-  getProductionOrders: async (params) => {
-    const { data } = await factoryAPI.get('/production-orders', { params });
-    return data;
-  },
+  getProductionOrders: (params) =>
+    api.get('/api/factory/production-orders', { params }).then(r => r.data),
 
-  getProductionOrder: async (id) => {
-    const { data } = await factoryAPI.get(`/production-orders/${id}`);
-    return data;
-  },
+  getProductionOrder: (id) =>
+    api.get(`/api/factory/production-orders/${id}`).then(r => r.data),
 
-  createProductionOrder: async (order) => {
-    const { data } = await factoryAPI.post('/production-orders', order);
-    return data;
-  },
+  createProductionOrder: (order) =>
+    api.post('/api/factory/production-orders', order).then(r => r.data),
 
-  startProduction: async (id) => {
-    const { data } = await factoryAPI.patch(`/production-orders/${id}/start`);
-    return data;
-  },
+  startProduction: (id) =>
+    api.patch(`/api/factory/production-orders/${id}/start`).then(r => r.data),
 
-  completeProduction: async (id) => {
-    const { data } = await factoryAPI.patch(`/production-orders/${id}/complete`);
-    return data;
-  },
+  completeProduction: (id) =>
+    api.patch(`/api/factory/production-orders/${id}/complete`).then(r => r.data),
 
-  updateProductionItem: async (itemId, data) => {
-    const { data: response } = await factoryAPI.patch(`/production-orders/items/${itemId}`, data);
-    return response;
-  },
+  updateProductionItem: (itemId, itemData) =>
+    api.patch(`/api/factory/production-orders/items/${itemId}`, itemData).then(r => r.data),
 
-  getProductionLogs: async (id) => {
-    const { data } = await factoryAPI.get(`/production-orders/${id}/logs`);
-    return data;
-  },
+  getProductionLogs: (id) =>
+    api.get(`/api/factory/production-orders/${id}/logs`).then(r => r.data),
 
-  getProductionStats: async () => {
-    const { data } = await factoryAPI.get('/production-orders/stats');
-    return data;
-  },
+  cancelProductionOrder: (id) =>
+    api.delete(`/api/factory/production-orders/${id}`).then(r => r.data),
 
-  cancelProductionOrder: async (id) => {
-    const { data } = await factoryAPI.delete(`/production-orders/${id}`);
-    return data;
-  }
+  getProductionStats: () =>
+    api.get('/api/factory/production-orders/stats').then(r => r.data),
 };
 
-// ============================================
-// REMITO SERVICE - NUEVO
-// ============================================
+// ============================================================
+// REMITOS — /api/remitos/* → con pathRewrite → /api/*
+// remito-service tiene /api/remito/*
+// ============================================================
 export const remitoService = {
-  /**
-   * Genera y descarga un PDF de remito
-   * @param {string} orderId - ID de la orden
-   * @param {object} remitoData - Datos opcionales del remito (numeroRemito, fecha, observaciones, bultos, totalKilos)
-   */
   generatePDF: async (orderId, remitoData = {}) => {
-    try {
-      const response = await remitoAPI.post(
-        '/remito/generate-pdf',
-        {
-          order_id: orderId,
-          remito_data: remitoData
-        },
-        {
-          responseType: 'blob' // Importante para recibir el PDF como blob
-        }
-      );
-
-      // Crear URL del blob para descargar
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      
-      // Extraer nombre del archivo del header si está disponible
-      const contentDisposition = response.headers['content-disposition'];
-      let filename = 'remito.pdf';
-      
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(/filename="?(.+)"?/);
-        if (filenameMatch && filenameMatch[1]) {
-          filename = filenameMatch[1];
-        }
-      }
-      
-      link.setAttribute('download', filename);
-      document.body.appendChild(link);
-      link.click();
-      
-      // Limpiar
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(url);
-      
-      return { success: true, filename };
-    } catch (error) {
-      console.error('Error generando PDF de remito:', error);
-      throw error;
-    }
+    const response = await api.post(
+      'api/remito/generate-pdf',
+      { order_id: orderId, remito_data: remitoData },
+      { responseType: 'blob' }
+    );
+    const url  = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement('a');
+    link.href  = url;
+    const match = response.headers['content-disposition']?.match(/filename="?([^"]+)"?/);
+    link.setAttribute('download', match?.[1] || 'remito.pdf');
+    document.body.appendChild(link);
+    link.click();
+    link.parentNode.removeChild(link);
+    window.URL.revokeObjectURL(url);
+    return { success: true };
   },
 
-  /**
-   * Obtiene una vista previa de los datos del remito
-   * @param {string} orderId - ID de la orden
-   */
-  getPreview: async (orderId) => {
-    const { data } = await remitoAPI.get(`/remito/preview/${orderId}`);
-    return data;
-  }
+  getPreview: (orderId) =>
+    api.get(`/api/remito/preview/${orderId}`).then(r => r.data),
+};
+
+// ============================================================
+// NOTIFICATIONS — /api/notifications/* → notif-service /api/notifications/*
+// Sin pathRewrite — paths coinciden exacto
+// ============================================================
+export const notificationService = {
+  getMyNotifications: (params) =>
+    api.get('/api/notifications', { params }).then(r => r.data),
+
+  getByRole: (role, params) =>
+    api.get(`/api/notifications/role/${role}`, { params }).then(r => r.data),
+
+  getUnreadCount: () =>
+    api.get('/api/notifications/unread/count').then(r => r.data),
+
+  markAsRead: (id) =>
+    api.patch(`/api/notifications/${id}/read`).then(r => r.data),
+
+  markAllAsRead: () =>
+    api.patch('/api/notifications/all/read').then(r => r.data),
+
+  markRoleAsRead: (role) =>
+    api.patch(`/api/notifications/role/${role}/read-all`).then(r => r.data),
+};
+export const rawMaterialService = {
+  getAll: (params) =>
+    api.get('/api/factory/raw-materials', { params }).then(r => r.data),
+
+  getById: (id) =>
+    api.get(`/api/factory/raw-materials/${id}`).then(r => r.data),
+
+  create: (data) =>
+    api.post('/api/factory/raw-materials', data).then(r => r.data),
+
+  update: (id, data) =>
+    api.put(`/api/factory/raw-materials/${id}`, data).then(r => r.data),
+
+  addStock: (id, quantity, reason) =>
+    api.post(`/api/factory/raw-materials/${id}/add-stock`, { quantity, reason }).then(r => r.data),
+
+  getLowStock: () =>
+    api.get('/api/factory/raw-materials/low-stock').then(r => r.data),
+
+  getStats: () =>
+    api.get('/api/factory/raw-materials/stats').then(r => r.data),
+
+  getRecipe: (productId) =>
+    api.get(`/api/factory/raw-materials/recipe/${productId}`).then(r => r.data),
 };
 
 export default {
-  auth: authService,
-  orders: orderService,
-  inventory: inventoryService,
-  stock: stockService,
-  factory: factoryService,
-  remito: remitoService  // NUEVO
+  auth:          authService,
+  orders:        orderService,
+  inventory:     inventoryService,
+  stock:         stockService,
+  factory:       factoryService,
+  remito:        remitoService,
+  notifications: notificationService,
+  rawMaterials: rawMaterialService,
 };

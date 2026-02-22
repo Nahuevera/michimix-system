@@ -2,11 +2,9 @@ const express = require('express');
 const router = express.Router();
 const orderController = require('../controllers/orderController');
 const customerController = require('../controllers/customerController');
-const authMiddleware = require('../middleware/authMiddleware');
+const { authenticate, authorize } = require('@michimix/middlewares');
+router.use(authenticate);
 
-
-// Todas las rutas requieren autenticación
-router.use(authMiddleware);
 
 // Rutas de órdenes
 router.post('/', orderController.create);

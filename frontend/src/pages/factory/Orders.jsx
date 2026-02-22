@@ -18,6 +18,7 @@ import {
   ChevronsRight
 } from 'lucide-react';
 import { factoryService } from '../../services/api';
+import * as XLSX from 'xlsx';
 
 const FactoryOrders = () => {
   const [orders, setOrders] = useState([]);
@@ -148,28 +149,79 @@ const FactoryOrders = () => {
     setEndDate('');
   };
 
-  const handleExportCSV = () => {
-    const headers = ['Orden', 'Cliente', 'Productos', 'Estado', 'Creada', 'Iniciada', 'Completada'];
-    const csvData = filteredOrders.map(order => [
-      order.order_number,
-      order.customer_name,
-      order.item_count || 0,
-      order.status,
-      new Date(order.created_at).toLocaleDateString('es-AR'),
-      order.started_at ? new Date(order.started_at).toLocaleDateString('es-AR') : '-',
-      order.completed_at ? new Date(order.completed_at).toLocaleDateString('es-AR') : '-'
-    ]);
+ const handleExportExcel = () => {
+    // Datos de las órdenes
+    const ordersData = filteredOrders.map(order => ({
+      'N° Orden': order.order_number,
+      'Cliente': order.customer_name,
+      'Email': order.customer_email || '-',
+      'Productos': order.item_count || 0,
+      'Estado': order.status,
+      'Creada': new Date(order.created_at).toLocaleDateString('es-AR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      }),
+      'Iniciada': order.started_at 
+        ? new Date(order.started_at).toLocaleDateString('es-AR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric'
+          })
+        : '-',
+      'Completada': order.completed_at
+        ? new Date(order.completed_at).toLocaleDateString('es-AR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric'
+          })
+        : '-'
+    }));
 
-    const csv = [
-      headers.join(','),
-      ...csvData.map(row => row.join(','))
-    ].join('\n');
+    // Hoja de resumen
+    const summaryData = [
+      { 'Métrica': 'Total de Órdenes', 'Valor': filteredOrders.length },
+      { 'Métrica': 'Órdenes Pendientes', 'Valor': filteredOrders.filter(o => o.status === 'PENDING').length },
+      { 'Métrica': 'En Producción', 'Valor': filteredOrders.filter(o => o.status === 'IN_PROGRESS').length },
+      { 'Métrica': 'Completadas', 'Valor': filteredOrders.filter(o => o.status === 'COMPLETED').length },
+      { 'Métrica': 'Fecha de Reporte', 'Valor': new Date().toLocaleString('es-AR') }
+    ];
 
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `ordenes-produccion-${new Date().toISOString().split('T')[0]}.csv`;
-    link.click();
+    // Agregar filtros aplicados al resumen
+    if (filterStatus !== 'all') {
+      summaryData.push({
+        'Métrica': 'Filtro Estado',
+        'Valor': filterStatus
+      });
+    }
+
+    if (startDate || endDate) {
+      summaryData.push({
+        'Métrica': 'Rango de Fechas',
+        'Valor': `${startDate || 'Inicio'} - ${endDate || 'Hoy'}`
+      });
+    }
+
+    // Crear libro de Excel
+    const wb = XLSX.utils.book_new();
+    
+    // Agregar hoja de resumen
+    const wsSummary = XLSX.utils.json_to_sheet(summaryData);
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Resumen');
+    
+    // Agregar hoja de órdenes
+    const wsOrders = XLSX.utils.json_to_sheet(ordersData);
+    XLSX.utils.book_append_sheet(wb, wsOrders, 'Órdenes');
+
+    // Generar nombre de archivo
+    const fileName = `Ordenes_Produccion_${
+      startDate ? startDate : 'Todas'
+    }_${
+      endDate ? endDate : new Date().toISOString().split('T')[0]
+    }.xlsx`;
+
+    // Descargar archivo
+    XLSX.writeFile(wb, fileName);
   };
 
   const renderTimeline = (order) => {
@@ -394,11 +446,11 @@ const FactoryOrders = () => {
         {/* Export Button */}
         <div className="mt-4 pt-4 border-t flex justify-end">
           <button
-            onClick={handleExportCSV}
+            onClick={handleExportExcel}
             className="flex items-center space-x-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors font-medium"
           >
             <Download size={18} />
-            <span>Exportar CSV ({filteredOrders.length} órdenes)</span>
+            <span>Exportar Excel ({filteredOrders.length} órdenes)</span>
           </button>
         </div>
       </div>
@@ -666,75 +718,82 @@ const FactoryOrders = () => {
       )}
 
       {/* Detail Modal */}
-      {showDetailModal && selectedOrder && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden shadow-2xl">
-            <div className="bg-gradient-to-r from-purple-600 to-blue-600 p-6 text-white">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h2 className="text-2xl font-bold mb-2">{selectedOrder.order_number}</h2>
-                  <p className="text-purple-100 flex items-center space-x-2">
-                    <User size={16} />
-                    <span>{selectedOrder.customer_name}</span>
-                  </p>
-                </div>
-                <button
-                  onClick={() => setShowDetailModal(false)}
-                  className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-                >
-                  <X size={24} />
-                </button>
-              </div>
-            </div>
+{showDetailModal && selectedOrder && (
+  <div 
+    className="fixed inset-0 flex items-center justify-center p-4 z-50"
+    style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+    onClick={() => setShowDetailModal(false)}
+  >
+    <div 
+      className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden shadow-2xl"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="bg-gradient-to-r from-purple-600 to-blue-600 p-6 text-white">
+        <div className="flex items-start justify-between">
+          <div>
+            <h2 className="text-2xl font-bold mb-2">{selectedOrder.order_number}</h2>
+            <p className="text-purple-100 flex items-center space-x-2">
+              <User size={16} />
+              <span>{selectedOrder.customer_name}</span>
+            </p>
+          </div>
+          <button
+            onClick={() => setShowDetailModal(false)}
+            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          >
+            <X size={24} />
+          </button>
+        </div>
+      </div>
 
-            <div className="p-6 overflow-y-auto max-h-[calc(90vh-200px)]">
-              <div className="space-y-6">
-                <div>
-                  <h3 className="text-sm font-semibold text-gray-500 uppercase mb-4">Timeline de Producción</h3>
-                  {renderTimeline(selectedOrder)}
-                </div>
+      <div className="p-6 overflow-y-auto max-h-[calc(90vh-200px)]">
+        <div className="space-y-6">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-4">Timeline de Producción</h3>
+            {renderTimeline(selectedOrder)}
+          </div>
 
-                <div>
-                  <h3 className="text-sm font-semibold text-gray-500 uppercase mb-3">
-                    Productos ({selectedOrder.items?.length || 0})
-                  </h3>
-                  <div className="space-y-2">
-                    {selectedOrder.items?.map((item, index) => (
-                      <div key={index} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-                        <div>
-                          <p className="font-semibold text-gray-900">{item.product_name}</p>
-                          <p className="text-sm text-gray-500">{item.sku}</p>
-                        </div>
-                        <span className="text-2xl font-bold text-purple-600">x{item.quantity}</span>
-                      </div>
-                    )) || <p className="text-gray-500 text-center py-4">No hay items disponibles</p>}
-                  </div>
-                </div>
-
-                {selectedOrder.notes && (
+          <div>
+            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-3">
+              Productos ({selectedOrder.items?.length || 0})
+            </h3>
+            <div className="space-y-2">
+              {selectedOrder.items?.map((item, index) => (
+                <div key={index} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-500 uppercase mb-3">Notas</h3>
-                    <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl">
-                      <p className="text-gray-700">{selectedOrder.notes}</p>
-                    </div>
+                    <p className="font-semibold text-gray-900">{item.product_name}</p>
+                    <p className="text-sm text-gray-500">{item.sku}</p>
                   </div>
-                )}
-              </div>
-            </div>
-
-            <div className="p-6 border-t bg-gray-50 flex justify-end">
-              <button
-                onClick={() => setShowDetailModal(false)}
-                className="px-6 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg transition-colors font-medium"
-              >
-                Cerrar
-              </button>
+                  <span className="text-2xl font-bold text-purple-600">x{item.quantity}</span>
+                </div>
+              )) || <p className="text-gray-500 text-center py-4">No hay items disponibles</p>}
             </div>
           </div>
+
+          {selectedOrder.notes && (
+            <div>
+              <h3 className="text-sm font-semibold text-gray-500 uppercase mb-3">Notas</h3>
+              <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl">
+                <p className="text-gray-700">{selectedOrder.notes}</p>
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </div>
+
+      <div className="p-6 border-t bg-gray-50 flex justify-end">
+        <button
+          onClick={() => setShowDetailModal(false)}
+          className="px-6 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg transition-colors font-medium"
+        >
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
-};
+}
 
 export default FactoryOrders;

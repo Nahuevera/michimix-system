@@ -33,14 +33,15 @@ const NotificationBell = () => {
       {/* Notification Panel */}
       {showPanel && (
         <>
-          {/* Backdrop */}
+          {/* ✅ CORREGIDO: Backdrop con mayor opacidad y z-index más alto */}
           <div 
-            className="fixed inset-0 bg-black bg-opacity-20 z-40"
+            className="fixed inset-0 z-[9998]"
+            style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
             onClick={() => setShowPanel(false)}
           />
           
-          {/* Panel */}
-          <div className="fixed top-16 right-4 w-96 max-h-[80vh] bg-white rounded-lg shadow-2xl z-50 flex flex-col">
+          {/* ✅ CORREGIDO: Panel con z-index más alto */}
+          <div className="fixed top-16 right-4 w-96 max-h-[80vh] bg-white rounded-lg shadow-2xl z-[9999] flex flex-col">
             {/* Header */}
             <div className="flex items-center justify-between p-4 border-b">
               <div className="flex items-center space-x-2">

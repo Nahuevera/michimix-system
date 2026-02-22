@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { FileText, Download, X } from 'lucide-react';
+import { FileText, Download, X, Package, User, Calendar, Hash, Truck, Weight } from 'lucide-react';
 import { remitoService } from '../../services/api';
 import logo from '../../assets/logo.png';
 
-const RemitoGenerator = ({ order, onClose }) => {
+const RemitoGenerator = ({ order, onClose, onSuccess, showToast }) => {
   const [generating, setGenerating] = useState(false);
   const [remitoData, setRemitoData] = useState({
     numeroRemito: `005-A${String(order.id).padStart(8, '0')}`,
-    fecha: new Date().toLocaleDateString('es-AR'),
+    fecha: new Date().toISOString().split('T')[0],
     observaciones: '',
     bultos: '',
     totalKilos: ''
@@ -19,14 +19,22 @@ const RemitoGenerator = ({ order, onClose }) => {
       // Llamar al servicio de remitos
       await remitoService.generatePDF(order.id, remitoData);
       
-      // Mostrar mensaje de éxito (opcional, el archivo ya se descargó)
-      alert('✅ Remito generado y descargado exitosamente');
+      // Mostrar toast de éxito
+      if (showToast) {
+        showToast('✅ Remito generado y descargado exitosamente', 'success');
+      }
       
       // Cerrar el modal
-      onClose();
+      if (onSuccess) {
+        onSuccess();
+      } else {
+        onClose();
+      }
     } catch (error) {
       console.error('Error:', error);
-      alert('❌ Error al generar el PDF del remito');
+      if (showToast) {
+        showToast('❌ Error al generar el PDF del remito', 'error');
+      }
     } finally {
       setGenerating(false);
     }
@@ -42,33 +50,33 @@ const RemitoGenerator = ({ order, onClose }) => {
   const totales = calcularTotales();
 
   return (
-  <div 
-    className="fixed inset-0 flex items-center justify-center p-4 z-50"
-    style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
-    onClick={onClose}
-  >
     <div 
-      className="bg-white rounded-2xl max-w-5xl w-full max-h-[95vh] overflow-hidden shadow-2xl transform transition-all"
-      onClick={(e) => e.stopPropagation()}
+      className="fixed inset-0 flex items-center justify-center p-4 z-50"
+      style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+      onClick={onClose}
     >
-      {/* Header */}
-      <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6 text-white">
-        <div className="flex justify-between items-start">
-          <div className="flex items-center space-x-3">
-            <FileText size={32} />
-            <div>
-              <h2 className="text-3xl font-bold">Generar Remito</h2>
-              <p className="text-blue-100">Orden: {order.order_number}</p>
+      <div 
+        className="bg-white rounded-2xl max-w-5xl w-full max-h-[95vh] overflow-hidden shadow-2xl transform transition-all"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="bg-gradient-to-r from-purple-500 to-purple-600 p-6 text-white">
+          <div className="flex justify-between items-start">
+            <div className="flex items-center space-x-3">
+              <FileText size={32} />
+              <div>
+                <h2 className="text-3xl font-bold">Generar Remito</h2>
+                <p className="text-purple-100">Orden: {order.order_number}</p>
+              </div>
             </div>
+            <button 
+              onClick={onClose} 
+              className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+            >
+              <X size={24} />
+            </button>
           </div>
-          <button 
-            onClick={onClose} 
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-          >
-            <X size={24} />
-          </button>
         </div>
-      </div>
 
         {/* Body */}
         <div className="overflow-y-auto max-h-[calc(95vh-180px)] p-6">
@@ -77,7 +85,7 @@ const RemitoGenerator = ({ order, onClose }) => {
             {/* Header del Remito */}
             <div className="flex justify-between items-start mb-6">
               <div className="flex-1">
-                <h1 >{logo ? <img src={logo} alt="Logo" className="h-30 w-100" /> : "MICHIMIX"}</h1>
+                <h1>{logo ? <img src={logo} alt="Logo" className="h-30 w-100" /> : "MICHIMIX"}</h1>
                 <p className="text-sm text-gray-600">Mejico 529, Avellaneda, BsAs</p>
               </div>
               <div className="text-right">
@@ -91,9 +99,7 @@ const RemitoGenerator = ({ order, onClose }) => {
             <div className="flex justify-between mb-6">
               <div className="flex-1">
                 <div className="text-lg font-bold mb-2"> </div>
-                <div className="text-sm text-red-600 font-semibold">
-                   
-                </div>
+                <div className="text-sm text-red-600 font-semibold"> </div>
               </div>
               <div className="text-right">
                 <div className="text-sm font-semibold mb-1">Fecha</div>
@@ -123,7 +129,6 @@ const RemitoGenerator = ({ order, onClose }) => {
                 <div className="text-sm font-semibold mb-1">Dir. de entrega:</div>
                 <div className="text-sm">{order.shipping_address || order.customer_address || 'N/A'}</div>
               </div>
-
 
               <div className="mt-3">
                 <div className="text-sm font-semibold mb-1">Contacto:</div>
@@ -250,35 +255,36 @@ const RemitoGenerator = ({ order, onClose }) => {
 
         {/* Footer con acciones */}
         <div className="bg-gray-50 px-6 py-4 border-t-2 border-gray-200">
-        <div className="flex justify-between items-center">
-          <button
-            onClick={onClose}
-            className="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-all"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={handleGeneratePDF}
-            disabled={generating}
-            className="flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-xl font-semibold shadow-lg transition-all disabled:opacity-50"
-          >
-            {generating ? (
-              <>
-                <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
-                <span>Generando...</span>
-              </>
-            ) : (
-              <>
-                <Download size={20} />
-                <span>Descargar PDF</span>
-              </>
-            )}
-          </button>
+          <div className="flex justify-between items-center">
+            <button
+              onClick={onClose}
+              disabled={generating}
+              className="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-all disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={handleGeneratePDF}
+              disabled={generating}
+              className="flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white rounded-xl font-semibold shadow-lg transition-all disabled:opacity-50"
+            >
+              {generating ? (
+                <>
+                  <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+                  <span>Generando...</span>
+                </>
+              ) : (
+                <>
+                  <Download size={20} />
+                  <span>Descargar PDF</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>
-  </div>
-);
+  );
 };
 
 export default RemitoGenerator;

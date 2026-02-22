@@ -5,123 +5,74 @@ class StockClient {
     this.baseURL = process.env.STOCK_SERVICE_URL || 'http://localhost:3009';
   }
 
-  /**
-   * Verificar disponibilidad de stock para múltiples productos
-   */
+  // ✅ Headers internos — bypasea el JWT del stock-service
+  // El order-service llama directo a stock sin pasar por gateway, entonces
+  // no hay JWT válido. x-internal-service hace que el middleware del stock-service
+  // inyecte un usuario sistema en vez de exigir authenticate().
+  _buildHeaders(authToken) {
+    return {
+      'Content-Type':       'application/json',
+      'x-internal-service': 'order-service',
+      ...(authToken ? { 'Authorization': authToken } : {})
+    };
+  }
+
   async checkAvailability(items, authToken) {
     try {
-      console.log(`��� Checking stock availability for ${items.length} items...`);
-      
+      console.log(`[STOCK-CLIENT] Checking stock for ${items.length} items...`);
       const response = await axios.post(
         `${this.baseURL}/api/stock/check-availability`,
         { items },
-        {
-          headers: {
-            'Authorization': authToken,
-            'Content-Type': 'application/json'
-          },
-          timeout: 5000
-        }
+        { headers: this._buildHeaders(authToken), timeout: 5000 }
       );
-
-      console.log('✅ Stock check response:', response.data);
+      console.log(`[STOCK-CLIENT] ✅ all_available: ${response.data?.data?.all_available}`);
       return response.data;
-      
     } catch (error) {
-      console.error('❌ Error checking stock:', error.message);
-      
+      console.error('[STOCK-CLIENT] ❌ checkAvailability:', error.message, error.response?.status);
       if (error.code === 'ECONNREFUSED') {
-        console.warn('⚠️ Stock Service not available, skipping stock check');
-        return {
-          success: true,
-          data: {
-            all_available: true,
-            items: items.map(item => ({
-              ...item,
-              available: true,
-              warning: 'Stock check skipped - Service unavailable'
-            }))
-          }
-        };
+        console.warn('[STOCK-CLIENT] Stock service unavailable, skipping check');
+        return { success: true, data: { all_available: true, items: items.map(i => ({ ...i, available: true })) } };
       }
-
       throw error;
     }
   }
 
-  /**
-   * Reservar stock para una orden
-   */
   async reserveStock(orderId, items, authToken) {
     try {
-      console.log(`��� Reserving stock for order ${orderId}...`);
-      
+      console.log(`[STOCK-CLIENT] Reserving stock for order ${orderId}...`);
       const response = await axios.post(
         `${this.baseURL}/api/stock/reserve`,
-        {
-          items,
-          order_id: orderId
-        },
-        {
-          headers: {
-            'Authorization': authToken,
-            'Content-Type': 'application/json'
-          },
-          timeout: 10000
-        }
+        { items, order_id: orderId },
+        { headers: this._buildHeaders(authToken), timeout: 10000 }
       );
-
-      console.log('✅ Stock reserved successfully');
+      console.log(`[STOCK-CLIENT] ✅ Stock reserved for order ${orderId}`);
       return response.data;
-      
     } catch (error) {
-      console.error('❌ Error reserving stock:', error.message);
-      
+      console.error('[STOCK-CLIENT] ❌ reserveStock:', error.message, error.response?.status);
       if (error.code === 'ECONNREFUSED') {
-        console.warn('⚠️ Stock Service not available, skipping stock reservation');
         return { success: false, skipped: true };
       }
-
       throw error;
     }
   }
 
-  /**
-   * Liberar stock de una orden cancelada/rechazada
-   */
   async releaseStock(orderId, items, reason, authToken) {
     try {
-      console.log(`��� Releasing stock for order ${orderId}...`);
-      
+      console.log(`[STOCK-CLIENT] Releasing stock for order ${orderId}...`);
       const response = await axios.post(
         `${this.baseURL}/api/stock/release`,
-        {
-          items,
-          order_id: orderId,
-          reason
-        },
-        {
-          headers: {
-            'Authorization': authToken,
-            'Content-Type': 'application/json'
-          },
-          timeout: 10000
-        }
+        { items, order_id: orderId, reason },
+        { headers: this._buildHeaders(authToken), timeout: 10000 }
       );
-
-      console.log('✅ Stock released successfully');
+      console.log(`[STOCK-CLIENT] ✅ Stock released for order ${orderId}`);
       return response.data;
-      
     } catch (error) {
-      console.error('❌ Error releasing stock:', error.message);
-      
+      console.error('[STOCK-CLIENT] ❌ releaseStock:', error.message, error.response?.status);
       if (error.code === 'ECONNREFUSED') {
-        console.warn('⚠️ Stock Service not available, skipping stock release');
         return { success: false, skipped: true };
       }
-
-      // No lanzar error, solo logear
-      console.error('⚠️ Failed to release stock, manual intervention may be needed');
+      // No lanzar — el release no debe bloquear la cancelación
+      console.error('[STOCK-CLIENT] ⚠️ Failed to release stock, manual intervention needed');
       return { success: false, error: error.message };
     }
   }

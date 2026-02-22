@@ -1,5 +1,5 @@
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { LogOut, User, Factory, ClipboardList, LayoutDashboard } from 'lucide-react';
+import { LogOut, User, Factory, ClipboardList, LayoutDashboard,Package,AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import NotificationBell from '../NotificationBell.jsx';
 
@@ -16,7 +16,9 @@ const FactoryLayout = () => {
   const navItems = [
     { path: '/factory', icon: LayoutDashboard, label: 'Dashboard' },
     { path: '/factory/production', icon: Factory, label: 'Producción' },
-    { path: '/factory/orders', icon: ClipboardList, label: 'Órdenes' }
+    { path: '/factory/orders', icon: ClipboardList, label: 'Órdenes' },
+    { path: '/factory/stock', icon: Package, label: 'Stock' }, 
+    { path: '/factory/reports', icon: AlertTriangle, label: 'Reportes' } 
   ];
 
   const isActive = (path) => {

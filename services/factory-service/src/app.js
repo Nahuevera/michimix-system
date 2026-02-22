@@ -1,54 +1,43 @@
-const express = require('express');
-const cors = require('cors');
-const helmet = require('helmet');
 require('dotenv').config();
+const express  = require('express');
+const cors     = require('cors');
+const helmet   = require('helmet');
+const { errorHandler, notFound } = require('@michimix/middlewares');
+
+
 
 const redis = require('./config/redis');
 require('./config/database');
 
 const productionOrderRoutes = require('./routes/productionOrderRoutes');
+const rawMaterialRoutes = require('./routes/rawMaterialRoutes');
 
-const app = express();
+const app  = express();
+const PORT = process.env.PORT || 3004;
 
-// Middleware
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Health check
 app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
-    service: 'factory-service',
-    timestamp: new Date().toISOString()
-  });
+  res.json({ status: 'OK', service: 'factory-service', timestamp: new Date().toISOString() });
 });
 
-// Routes
 app.use('/api/production-orders', productionOrderRoutes);
+app.use('/api/raw-materials', rawMaterialRoutes);
 
-// Error handling
-app.use((err, req, res, next) => {
-  console.error('Error:', err);
-  res.status(err.status || 500).json({
-    error: err.message || 'Internal server error'
+app.use(notFound);
+app.use(errorHandler);
+
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log('=================================');
+    console.log('ðŸ“¦ Factory Service');
+    console.log(`Port: ${PORT}`);
+    console.log(`Environment: ${process.env.NODE_ENV}`);
+    console.log('=================================');
   });
-});
-
-// 404
-app.use((req, res) => {
-  res.status(404).json({ error: 'Route not found' });
-});
-
-const PORT = process.env.PORT || 3004;
-
-app.listen(PORT, () => {
-  console.log('=================================');
-  console.log('í¿­ Factory Service');
-  console.log(`Port: ${PORT}`);
-  console.log(`Environment: ${process.env.NODE_ENV}`);
-  console.log('=================================');
-});
+}
 
 module.exports = app;

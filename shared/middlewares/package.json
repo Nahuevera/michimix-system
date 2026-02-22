@@ -1,0 +1,6 @@
+{
+  "name": "@michimix/middlewares",
+  "version": "1.0.0",
+  "description": "Shared middlewares for MichiMix microservices",
+  "main": "index.js"
+}

@@ -1,79 +1,41 @@
-const express = require('express');
-const router = express.Router();
-const stockController = require('../controllers/stockController');
-const { authenticate, authorize } = require('../middlewares/auth');
+const express    = require('express');
+const router     = express.Router();
+const controller = require('../controllers/stockController');
+const { authenticate, authorize } = require('@michimix/middlewares');
 
-// Todas las rutas requieren autenticación
-router.use(authenticate);
+// ─── Middleware: acepta llamadas internas service-to-service ──────────────────
+// El order-service llama directamente a stock-service sin pasar por el gateway,
+// por lo que no hay JWT. Si viene el header x-internal-service lo permitimos
+// inyectando un usuario de sistema para que pasen los authorize().
+const allowInternal = (req, res, next) => {
+  if (req.headers['x-internal-service']) {
+    req.user = { id: null, email: 'system@internal', role: 'ADMIN' };
+    return next();
+  }
+  return authenticate(req, res, next);
+};
 
-// ==========================================
-// CONSULTAS DE STOCK (todos los roles autenticados)
-// ==========================================
+router.use(allowInternal);
 
-// Obtener todos los niveles de stock
-router.get('/', stockController.getAllStockLevels);
+// ─── Rutas públicas (con auth) ────────────────────────────────────────────────
+router.get('/stats',                    authorize('ADMIN', 'FACTORY'),           controller.getStats);
+router.get('/alerts',                   authorize('ADMIN', 'FACTORY'),           controller.getAlerts);
+router.get('/low-stock',                authorize('ADMIN', 'FACTORY'),           controller.getLowStock);
+router.get('/check-auto-alerts',        authorize('ADMIN'),                      controller.checkAutoAlerts);
 
-// Obtener estadísticas generales
-router.get('/stats', stockController.getStats);
+// ─── Rutas internas (order-service las llama sin JWT) ────────────────────────
+router.post('/check-availability',      authorize('ADMIN', 'FACTORY', 'SELLER'), controller.checkAvailability);
+router.post('/reserve',                 authorize('ADMIN', 'FACTORY', 'SELLER'), controller.reserveStock);
+router.post('/release',                 authorize('ADMIN', 'FACTORY', 'SELLER'), controller.releaseStock);
 
-// Obtener productos con stock bajo
-router.get('/low-stock', stockController.getLowStock);
+// ─── Rutas de producto individual ─────────────────────────────────────────────
+router.get('/',                         authorize('ADMIN', 'FACTORY'),           controller.getAllStockLevels);
+router.get('/:productId',               authorize('ADMIN', 'FACTORY', 'SELLER'), controller.getProductStock);
+router.get('/:productId/history',       authorize('ADMIN', 'FACTORY'),           controller.getMovementHistory);
 
-// Obtener alertas de stock
-router.get('/alerts', stockController.getAlerts);
-
-// Verificar disponibilidad de múltiples productos
-router.post('/check-availability', stockController.checkAvailability);
-
-// Obtener stock de un producto específico
-router.get('/:productId', stockController.getProductStock);
-
-// Obtener historial de movimientos de un producto
-router.get('/:productId/history', stockController.getMovementHistory);
-
-// ==========================================
-// MOVIMIENTOS MANUALES DE STOCK
-// (Solo ADMIN y LOGISTICS)
-// ==========================================
-
-// Agregar stock (entrada)
-router.post(
-  '/:productId/add',
-  authorize('ADMIN', 'LOGISTICS'),
-  stockController.addStock
-);
-
-// Restar stock (salida)
-router.post(
-  '/:productId/subtract',
-  authorize('ADMIN', 'LOGISTICS'),
-  stockController.subtractStock
-);
-
-// Establecer stock (ajuste directo)
-router.post(
-  '/:productId/set',
-  authorize('ADMIN', 'LOGISTICS'),
-  stockController.setStock
-);
-
-// ==========================================
-// RESERVAS DE STOCK (para sistemas internos)
-// (Solo ADMIN y servicios internos)
-// ==========================================
-
-// Reservar stock para una orden
-router.post(
-  '/reserve',
-  authorize('ADMIN', 'SELLER', 'LOGISTICS'),
-  stockController.reserveStock
-);
-
-// Liberar stock de una orden
-router.post(
-  '/release',
-  authorize('ADMIN'),
-  stockController.releaseStock
-);
+router.post('/:productId/add',          authorize('ADMIN', 'FACTORY'),           controller.addStock);
+router.post('/:productId/subtract',     authorize('ADMIN', 'FACTORY'),           controller.subtractStock);
+router.post('/:productId/set',          authorize('ADMIN'),                      controller.setStock);
+router.post('/:productId/alert',        authorize('ADMIN', 'FACTORY'),           controller.createStockAlert);
 
 module.exports = router;

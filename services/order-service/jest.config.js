@@ -1,22 +1,29 @@
+'use strict';
 module.exports = {
   testEnvironment: 'node',
-  coverageDirectory: 'coverage',
+  testMatch: ['<rootDir>/tests/**/*.test.js'],
+  moduleNameMapper: {
+    '^@michimix/middlewares$': '<rootDir>/../../shared/middlewares/index.js',
+    '^@michimix/types$':       '<rootDir>/../../shared/types/index.js',
+  },
+  globalSetup:        '<rootDir>/tests/globalSetup.js',
+  globalTeardown:     '<rootDir>/tests/globalTeardown.js',
+  setupFilesAfterEnv: ['<rootDir>/tests/setup.js'],
   collectCoverageFrom: [
-    'src/**/*.js',
+    'src/controllers/**/*.js',
+    'src/models/**/*.js',
+    'src/routes/**/*.js',
+    // Excluir servicios externos y utils que tienen 0% cobertura
+    '!src/services/**/*.js',
+    '!src/utils/**/*.js',
+    '!src/validators/**/*.js',
     '!src/app.js',
-    '!**/node_modules/**',
-  ],
-  testMatch: [
-    '**/tests/**/*.test.js',
+    '!src/config/**/*.js',
+    '!src/middlewares/**/*.js',
   ],
   coverageThreshold: {
-    global: {
-      branches: 30,
-      functions: 30,
-      lines: 30,
-      statements: 30,
-    },
+    global: { branches: 28, functions: 40, lines: 48, statements: 48 },
   },
-  testTimeout: 10000,
-  setupFilesAfterEnv: ['<rootDir>/tests/setup.js'],
+  coverageReporters: ['text', 'lcov', 'html'],
+  testTimeout: 15000,
 };

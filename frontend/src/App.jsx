@@ -26,6 +26,11 @@ import FactoryDashboardTable from './pages/factory/Dashboard';
 import FactoryProductionTable from './pages/factory/Production';
 import SellerOrders from './pages/seller/SellerOrders';
 import SellerReports from './pages/seller/SellerReports';
+import FactoryStock from './pages/factory/FactoryStock';
+import FactoryReports from './pages/factory/FactoryReports';
+import AdminStockAlerts from './pages/admin/AdminStockAlerts';
+import RawMaterials from './pages/admin/RawMaterials';
+
 
 
 // Componente para redirigir según el rol
@@ -75,6 +80,9 @@ const App = () => {
             <Route path="customers" element={<Customers />} />
             <Route path="reports" element={<Reports />} />
             <Route path="users" element={<Users />} />
+            <Route path="/admin/stock-alerts" element={<AdminStockAlerts />} />
+            <Route path="/admin/raw-materials" element={<RawMaterials userRole="ADMIN" />} />
+
           </Route>
 
           {/* Seller Routes */}
@@ -103,7 +111,9 @@ const App = () => {
 }>
   <Route index element={<FactoryDashboardTable />} />
   <Route path="production" element={<FactoryProductionTable />} />
-  <Route path="orders" element={<FactoryOrders />} />
+  <Route path="orders" element={<FactoryOrders />} />,
+  <Route path="/factory/stock" element={<FactoryStock />} />
+<Route path="/factory/reports" element={<FactoryReports />} />
 </Route>
 
           {/* Root Redirect - Redirige según el rol */}

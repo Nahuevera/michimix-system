@@ -1,10 +1,8 @@
 const Notification = require('../models/Notification');
 const { client: redisClient } = require('../config/redis');
+const { handleError } = require('@michimix/middlewares');
 
 class NotificationController {
-  /**
-   * Crear y enviar notificación
-   */
   async create(req, res) {
     try {
       const { user_id, role, type, title, message, data, link } = req.body;
@@ -12,71 +10,43 @@ class NotificationController {
       if (!type || !title) {
         return res.status(400).json({ error: 'type y title son requeridos' });
       }
-
       if (!user_id && !role) {
         return res.status(400).json({ error: 'Debes especificar user_id o role' });
       }
 
-      const notificationData = {
-        user_id,
-        role,
-        type,
-        title,
-        message,
-        data,
-        link
-      };
+      const notificationData = { user_id, role, type, title, message, data, link };
 
       await redisClient.publish('notifications', JSON.stringify(notificationData));
 
-      res.status(201).json({
-        message: 'Notificación enviada exitosamente',
-        notification: notificationData
-      });
+      res.status(201).json({ message: 'Notificación enviada exitosamente', notification: notificationData });
     } catch (error) {
-      console.error('Error creating notification:', error);
-      res.status(500).json({ error: error.message });
+      return handleError(res, error, 'NotificationController.create');
     }
   }
 
-  /**
-   * Listar notificaciones del usuario autenticado
-   */
   async list(req, res) {
     try {
       const { page = 1, limit = 20, unreadOnly = false } = req.query;
       const user = req.user;
 
-      const result = await Notification.listByUser(user.id, {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        unreadOnly: unreadOnly === 'true'
-      });
+      const opts = { page: parseInt(page), limit: parseInt(limit), unreadOnly: unreadOnly === 'true' };
 
-      const roleNotifications = await Notification.listByRole(user.role, {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        unreadOnly: unreadOnly === 'true'
-      });
+      const [result, roleNotifications] = await Promise.all([
+        Notification.listByUser(user.id, opts),
+        Notification.listByRole(user.role, opts)
+      ]);
 
       const allNotifications = [
         ...result.notifications,
         ...roleNotifications.notifications
       ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-      res.json({
-        notifications: allNotifications.slice(0, parseInt(limit)),
-        pagination: result.pagination
-      });
+      res.json({ notifications: allNotifications.slice(0, parseInt(limit)), pagination: result.pagination });
     } catch (error) {
-      console.error('Error listing notifications:', error);
-      res.status(500).json({ error: error.message });
+      return handleError(res, error, 'NotificationController.list');
     }
   }
 
-  /**
-   * 🔥 Obtener notificaciones por rol
-   */
   async getNotificationsByRole(req, res) {
     try {
       const { role } = req.params;
@@ -89,30 +59,17 @@ class NotificationController {
         });
       }
 
-      const notifications = await Notification.findByRole(role, {
-        limit: parseInt(limit),
-        unread_only: unread_only === 'true'
-      });
+      const [notifications, unreadCount] = await Promise.all([
+        Notification.findByRole(role, { limit: parseInt(limit), unread_only: unread_only === 'true' }),
+        Notification.getRoleUnreadCount(role)
+      ]);
 
-      const unreadCount = await Notification.getRoleUnreadCount(role);
-
-      res.json({
-        success: true,
-        notifications,
-        unread_count: unreadCount
-      });
+      res.json({ success: true, notifications, unread_count: unreadCount });
     } catch (error) {
-      console.error('❌ Error getting role notifications:', error);
-      res.status(500).json({
-        success: false,
-        error: { message: error.message }
-      });
+      return handleError(res, error, 'NotificationController.getNotificationsByRole');
     }
   }
 
-  /**
-   * 🔥 Marcar todas las notificaciones de un rol como leídas
-   */
   async markRoleNotificationsAsRead(req, res) {
     try {
       const { role } = req.params;
@@ -126,25 +83,16 @@ class NotificationController {
 
       await Notification.markRoleNotificationsAsRead(role);
 
-      res.json({
-        success: true,
-        message: 'Notificaciones marcadas como leídas'
-      });
+      res.json({ success: true, message: 'Notificaciones marcadas como leídas' });
     } catch (error) {
-      console.error('❌ Error marking role notifications as read:', error);
-      res.status(500).json({
-        success: false,
-        error: { message: error.message }
-      });
+      return handleError(res, error, 'NotificationController.markRoleNotificationsAsRead');
     }
   }
 
-  /**
-   * Obtener una notificación por ID
-   */
   async getById(req, res) {
     try {
       const { id } = req.params;
+
       const notification = await Notification.findById(id);
 
       if (!notification) {
@@ -153,77 +101,49 @@ class NotificationController {
 
       res.json(notification);
     } catch (error) {
-      console.error('Error getting notification:', error);
-      res.status(500).json({ error: error.message });
+      return handleError(res, error, 'NotificationController.getById');
     }
   }
 
-  /**
-   * Marcar notificación como leída
-   */
   async markAsRead(req, res) {
     try {
       const { id } = req.params;
-      const user = req.user;
 
-      const notification = await Notification.markAsRead(id, user.id);
+      const notification = await Notification.markAsRead(id, req.user.id);
 
       if (!notification) {
         return res.status(404).json({ error: 'Notificación no encontrada' });
       }
 
-      res.json({
-        message: 'Notificación marcada como leída',
-        notification
-      });
+      res.json({ message: 'Notificación marcada como leída', notification });
     } catch (error) {
-      console.error('Error marking as read:', error);
-      res.status(500).json({ error: error.message });
+      return handleError(res, error, 'NotificationController.markAsRead');
     }
   }
 
-  /**
-   * Marcar todas como leídas
-   */
   async markAllAsRead(req, res) {
     try {
-      const user = req.user;
-      const result = await Notification.markAllAsRead(user.id);
-
-      res.json({
-        message: 'Todas las notificaciones marcadas como leídas',
-        updated: result.updated
-      });
+      const result = await Notification.markAllAsRead(req.user.id);
+      res.json({ message: 'Todas las notificaciones marcadas como leídas', updated: result.updated });
     } catch (error) {
-      console.error('Error marking all as read:', error);
-      res.status(500).json({ error: error.message });
+      return handleError(res, error, 'NotificationController.markAllAsRead');
     }
   }
 
-  /**
-   * Contar notificaciones no leídas
-   */
   async countUnread(req, res) {
     try {
-      const user = req.user;
-      const count = await Notification.countUnread(user.id, user.role);
-
+      const count = await Notification.countUnread(req.user.id, req.user.role);
       res.json({ count });
     } catch (error) {
-      console.error('Error counting unread:', error);
-      res.status(500).json({ error: error.message });
+      return handleError(res, error, 'NotificationController.countUnread');
     }
   }
 
-  /**
-   * Eliminar notificación
-   */
   async delete(req, res) {
     try {
       const { id } = req.params;
-      const user = req.user;
 
-      const result = await Notification.delete(id, user.id);
+      const result = await Notification.delete(id, req.user.id);
 
       if (!result.deleted) {
         return res.status(404).json({ error: 'Notificación no encontrada' });
@@ -231,11 +151,9 @@ class NotificationController {
 
       res.json({ message: 'Notificación eliminada' });
     } catch (error) {
-      console.error('Error deleting notification:', error);
-      res.status(500).json({ error: error.message });
+      return handleError(res, error, 'NotificationController.delete');
     }
   }
 }
 
-// ✅ MUY IMPORTANTE: Exportar una INSTANCIA de la clase
 module.exports = new NotificationController();
