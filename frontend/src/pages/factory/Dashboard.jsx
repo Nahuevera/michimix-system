@@ -1,35 +1,23 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Factory,
-  Play,
-  CheckCircle,
-  Package,
-  ChevronDown,
-  ChevronRight,
-  Calendar,
-  User,
-  Hash,
-  AlertCircle,
-  X
+  Factory, Play, CheckCircle, Package, ChevronDown, ChevronRight,
+  Calendar, User, Hash, AlertCircle, X
 } from 'lucide-react';
 import { factoryService } from '../../services/api';
+import { logger } from '../../utils/logger';
 import { useNotifications } from '../../contexts/NotificationContext';
 
 const FactoryDashboardTable = () => {
   const navigate = useNavigate();
   const { unreadCount } = useNotifications();
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
-    pendingOrders: 0,
-    inProduction: 0,
-    completedToday: 0
-  });
+  const [loading, setLoading]               = useState(true);
+  const [stats, setStats]                   = useState({ pendingOrders: 0, inProduction: 0, completedToday: 0 });
   const [approvedOrders, setApprovedOrders] = useState([]);
-  const [expandedRow, setExpandedRow] = useState(null);
-  const [actionLoading, setActionLoading] = useState(null);
-  const [toast, setToast] = useState(null); // ✅ NUEVO
-  const [showConfirmModal, setShowConfirmModal] = useState(null); // ✅ NUEVO
+  const [expandedRow, setExpandedRow]       = useState(null);
+  const [actionLoading, setActionLoading]   = useState(null);
+  const [toast, setToast]                   = useState(null);
+  const [showConfirmModal, setShowConfirmModal] = useState(null);
 
   useEffect(() => {
     loadData();
@@ -37,7 +25,6 @@ const FactoryDashboardTable = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // ✅ NUEVO: Función para mostrar toast
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
@@ -46,63 +33,36 @@ const FactoryDashboardTable = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-
-      // Órdenes PENDING (esperando ser iniciadas por Factory)
-      const pendingData = await factoryService.getProductionOrders({ 
-        page: 1, 
-        limit: 100,
-        status: 'PENDING'
-      });
-
-      // Órdenes EN PRODUCCIÓN (para stats)
-      const inProgressData = await factoryService.getProductionOrders({ 
-        page: 1, 
-        limit: 100,
-        status: 'IN_PROGRESS'
-      });
-
-      // Órdenes COMPLETADAS HOY (para stats)
-      const completedData = await factoryService.getProductionOrders({ 
-        page: 1, 
-        limit: 100,
-        status: 'COMPLETED'
-      });
-
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const completedToday = completedData.productionOrders.filter(o => 
-        new Date(o.completed_at) >= today
-      );
-
+      const [pendingData, inProgressData, completedData] = await Promise.all([
+        factoryService.getProductionOrders({ page: 1, limit: 100, status: 'PENDING'      }),
+        factoryService.getProductionOrders({ page: 1, limit: 100, status: 'IN_PROGRESS'  }),
+        factoryService.getProductionOrders({ page: 1, limit: 100, status: 'COMPLETED'    }),
+      ]);
+      const today = new Date(new Date().setHours(0,0,0,0));
+      const completedToday = completedData.productionOrders.filter(o => new Date(o.completed_at) >= today);
       setStats({
-        pendingOrders: pendingData.productionOrders.length,
-        inProduction: inProgressData.productionOrders.length,
-        completedToday: completedToday.length
+        pendingOrders:  pendingData.productionOrders.length,
+        inProduction:   inProgressData.productionOrders.length,
+        completedToday: completedToday.length,
       });
-
       setApprovedOrders(pendingData.productionOrders);
-
     } catch (error) {
-      console.error('Error loading data:', error);
+      logger.error('Error loading data:', error);
       showToast('Error al cargar datos', 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  // ✅ MODIFICADO: Con toast y modal
   const handleStartProduction = async (orderId) => {
     try {
       setActionLoading(orderId);
       setShowConfirmModal(null);
-      
       await factoryService.startProduction(orderId);
-      
       showToast('Producción iniciada exitosamente', 'success');
       await loadData();
-      
     } catch (error) {
-      console.error('Error starting production:', error);
+      logger.error('Error starting production:', error);
       showToast(error.response?.data?.error || 'Error al iniciar producción', 'error');
     } finally {
       setActionLoading(null);
@@ -113,62 +73,48 @@ const FactoryDashboardTable = () => {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-purple-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600 font-medium">Cargando órdenes...</p>
+          <div className="relative w-14 h-14 mx-auto mb-5">
+            <div className="absolute inset-0 animate-spin rounded-full border-4 border-gray-100" />
+            <div className="absolute inset-0 animate-spin rounded-full border-4 border-violet-500 border-t-transparent" />
+          </div>
+          <p className="text-gray-400 text-sm font-medium">Cargando órdenes...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* ✅ NUEVO: Toast Notification */}
+    <div className="space-y-5 px-4 sm:px-0">
+      {/* Toast */}
       {toast && (
-        <div className={`fixed bottom-6 right-6 ${
-          toast.type === 'success' 
-            ? 'bg-gradient-to-r from-green-500 to-green-600' 
-            : 'bg-gradient-to-r from-red-500 to-red-600'
-        } text-white px-6 py-4 rounded-xl shadow-2xl flex items-center space-x-3 z-50 animate-slide-in`}>
-          {toast.type === 'success' ? <CheckCircle size={24} /> : <AlertCircle size={24} />}
-          <span className="font-medium">{toast.message}</span>
-          <button onClick={() => setToast(null)} className="p-1 hover:bg-white/20 rounded-lg transition-colors">
-            <X size={20} />
-          </button>
+        <div className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 sm:w-auto z-50 flex items-center gap-3 px-5 py-3.5 rounded-xl shadow-2xl text-white text-sm font-medium ${
+          toast.type === 'success' ? 'bg-gradient-to-r from-emerald-500 to-emerald-600' : 'bg-gradient-to-r from-red-500 to-red-600'
+        }`}>
+          {toast.type === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
+          <span className="flex-1">{toast.message}</span>
+          <button onClick={() => setToast(null)} className="p-1 hover:bg-white/20 rounded-lg"><X size={16} /></button>
         </div>
       )}
 
-      {/* ✅ NUEVO: Modal de Confirmación */}
+      {/* Confirm Modal — bottom sheet mobile */}
       {showConfirmModal && (
-        <div 
-          className="fixed inset-0 flex items-center justify-center p-4 z-50"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
-          onClick={() => setShowConfirmModal(null)}
-        >
-          <div 
-            className="bg-white rounded-2xl max-w-md w-full shadow-2xl transform transition-all"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-8 text-center">
-              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Play className="text-blue-600" size={32} />
+        <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
+          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }} onClick={() => setShowConfirmModal(null)}>
+          <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden"
+            onClick={e => e.stopPropagation()}>
+            <div className="flex justify-center pt-3 sm:hidden"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
+            <div className="p-7 sm:p-8 text-center">
+              <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-5">
+                <Play className="text-blue-500" size={30} />
               </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-3">Iniciar Producción</h3>
-              <p className="text-gray-600 mb-2">¿Confirmar el inicio de producción de esta orden?</p>
-              <p className="text-sm text-gray-500 mb-6 font-mono">
-                {showConfirmModal.order_number}
-              </p>
-
-              <div className="flex space-x-3">
-                <button 
-                  onClick={() => setShowConfirmModal(null)} 
-                  className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-all"
-                >
-                  Cancelar
-                </button>
-                <button 
-                  onClick={() => handleStartProduction(showConfirmModal.id)} 
-                  className="flex-1 px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-xl font-semibold shadow-lg transition-all"
-                >
+              <h3 className="text-xl font-bold text-gray-900 mb-2">Iniciar Producción</h3>
+              <p className="text-gray-500 text-sm mb-1">¿Confirmar inicio de esta orden?</p>
+              <p className="font-mono font-bold text-violet-600 mb-5">{showConfirmModal.order_number}</p>
+              <div className="flex gap-3">
+                <button onClick={() => setShowConfirmModal(null)}
+                  className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold text-sm transition-all">Cancelar</button>
+                <button onClick={() => handleStartProduction(showConfirmModal.id)}
+                  className="flex-1 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl font-bold text-sm shadow-lg transition-all">
                   Confirmar
                 </button>
               </div>
@@ -178,216 +124,168 @@ const FactoryDashboardTable = () => {
       )}
 
       {/* Header */}
-      <div className="bg-gradient-to-r from-purple-600 to-blue-600 rounded-2xl shadow-xl p-8 text-white">
-        <h1 className="text-3xl font-bold mb-2">Panel de Producción 🏭</h1>
-        <p className="text-purple-100 text-lg">
-          {stats.pendingOrders > 0 
-            ? `${stats.pendingOrders} orden${stats.pendingOrders !== 1 ? 'es' : ''} lista${stats.pendingOrders !== 1 ? 's' : ''} para iniciar producción`
-            : '¡Sin órdenes pendientes de inicio!'
-          }
-        </p>
-      </div>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-yellow-50 rounded-xl p-6 border-2 border-yellow-200 hover:shadow-lg transition-shadow">
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <p className="text-sm text-yellow-600 font-semibold mb-1">Listas para Iniciar</p>
-              <p className="text-4xl font-bold text-yellow-700">{stats.pendingOrders}</p>
-            </div>
-            <AlertCircle className="text-yellow-600" size={48} />
+      <div className="bg-gradient-to-r from-violet-600 to-blue-600 rounded-2xl shadow-xl p-6 sm:p-8 text-white">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold mb-1">Panel de Producción 🏭</h1>
+            <p className="text-violet-200 text-sm sm:text-base">
+              {stats.pendingOrders > 0
+                ? `${stats.pendingOrders} orden${stats.pendingOrders !== 1 ? 'es' : ''} lista${stats.pendingOrders !== 1 ? 's' : ''} para iniciar`
+                : '¡Sin órdenes pendientes de inicio!'}
+            </p>
           </div>
-          <p className="text-xs text-yellow-600 mt-2">Órdenes aprobadas pendientes de inicio</p>
-        </div>
-
-        <div className="bg-blue-50 rounded-xl p-6 border-2 border-blue-200 hover:shadow-lg transition-shadow cursor-pointer"
-             onClick={() => navigate('/factory/production?status=IN_PROGRESS')}>
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <p className="text-sm text-blue-600 font-semibold mb-1">En Producción</p>
-              <p className="text-4xl font-bold text-blue-700">{stats.inProduction}</p>
-            </div>
-            <Factory className="text-blue-600" size={48} />
-          </div>
-          <p className="text-xs text-blue-600 mt-2">Click para ver →</p>
-        </div>
-
-        <div className="bg-green-50 rounded-xl p-6 border-2 border-green-200 hover:shadow-lg transition-shadow">
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <p className="text-sm text-green-600 font-semibold mb-1">Completadas Hoy</p>
-              <p className="text-4xl font-bold text-green-700">{stats.completedToday}</p>
-            </div>
-            <CheckCircle className="text-green-600" size={48} />
-          </div>
-          <p className="text-xs text-green-600 mt-2">Órdenes finalizadas hoy</p>
         </div>
       </div>
 
-      {/* Approved Orders Table */}
-      <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-        <div className="px-6 py-4 bg-gradient-to-r from-yellow-50 to-orange-50 border-b-2 border-yellow-200">
-          <h2 className="text-xl font-bold text-gray-900 flex items-center">
-            <AlertCircle className="mr-2 text-yellow-600" size={24} />
-            Órdenes Listas para Iniciar Producción
-          </h2>
-          <p className="text-sm text-gray-600 mt-1">Estas órdenes fueron aprobadas y están esperando ser iniciadas</p>
+      {/* Stats — 1 col mobile, 3 desktop */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        {[
+          { label: 'Listas para Iniciar', value: stats.pendingOrders,  bg: 'bg-amber-50',   border: 'border-amber-200',   text: 'text-amber-700',   sub: 'Aprobadas pendientes', icon: <AlertCircle className="text-amber-500" size={36} /> },
+          { label: 'En Producción',        value: stats.inProduction,   bg: 'bg-blue-50',    border: 'border-blue-200',    text: 'text-blue-700',    sub: 'Click para ver →',     icon: <Factory className="text-blue-500" size={36} />,      onClick: () => navigate('/factory/production?status=IN_PROGRESS') },
+          { label: 'Completadas Hoy',      value: stats.completedToday, bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700', sub: 'Finalizadas hoy',       icon: <CheckCircle className="text-emerald-500" size={36} /> },
+        ].map(({ label, value, bg, border, text, sub, icon, onClick }) => (
+          <div key={label}
+            className={`${bg} rounded-xl p-5 border-2 ${border} hover:shadow-md transition-all ${onClick ? 'cursor-pointer active:scale-95' : ''}`}
+            onClick={onClick}>
+            <div className="flex items-center justify-between mb-1">
+              <div>
+                <p className={`text-xs font-bold uppercase ${text} mb-0.5`}>{label}</p>
+                <p className={`text-4xl font-bold ${text}`}>{value}</p>
+              </div>
+              {icon}
+            </div>
+            <p className={`text-xs ${text} mt-1`}>{sub}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-amber-50 to-orange-50 border-b-2 border-amber-200">
+          <div className="flex items-center gap-2">
+            <AlertCircle size={20} className="text-amber-500 flex-shrink-0" />
+            <div>
+              <h2 className="font-bold text-gray-900">Órdenes Listas para Iniciar</h2>
+              <p className="text-xs text-gray-500 mt-0.5">Aprobadas y esperando inicio de producción</p>
+            </div>
+          </div>
         </div>
 
         {approvedOrders.length === 0 ? (
-          <div className="text-center py-16">
-            <CheckCircle className="mx-auto text-green-300 mb-4" size={64} />
-            <p className="text-xl font-semibold text-gray-900 mb-2">¡Todo al día!</p>
-            <p className="text-gray-500">No hay órdenes pendientes de inicio</p>
-            <button
-              onClick={() => navigate('/factory/production')}
-              className="mt-4 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium transition-colors"
-            >
+          <div className="text-center py-16 px-4">
+            <CheckCircle className="mx-auto text-emerald-200 mb-4" size={56} />
+            <p className="text-lg font-semibold text-gray-800 mb-1">¡Todo al día!</p>
+            <p className="text-sm text-gray-400 mb-5">No hay órdenes pendientes de inicio</p>
+            <button onClick={() => navigate('/factory/production')}
+              className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-md transition-all">
               Ver Producción Activa
             </button>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b-2 border-gray-200">
+            <table className="w-full min-w-[600px]">
+              <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
-                  <th className="px-6 py-4 text-left w-12"></th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">N° Orden</th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Cliente</th>
-                  <th className="px-6 py-4 text-center text-xs font-bold text-gray-700 uppercase">Productos</th>
-                  <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 uppercase">Total</th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase">Aprobada</th>
-                  <th className="px-6 py-4 text-center text-xs font-bold text-gray-700 uppercase">Acción</th>
+                  <th className="px-5 py-4 w-10" />
+                  <th className="px-5 py-4 text-left text-xs font-bold text-gray-600 uppercase">N° Orden</th>
+                  <th className="px-5 py-4 text-left text-xs font-bold text-gray-600 uppercase">Cliente</th>
+                  <th className="px-5 py-4 text-center text-xs font-bold text-gray-600 uppercase">Prods.</th>
+                  <th className="px-5 py-4 text-right text-xs font-bold text-gray-600 uppercase">Total</th>
+                  <th className="px-5 py-4 text-left text-xs font-bold text-gray-600 uppercase">Aprobada</th>
+                  <th className="px-5 py-4 text-center text-xs font-bold text-gray-600 uppercase">Acción</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
-                {approvedOrders.map((order) => {
-                  const isExpanded = expandedRow === order.id;
-                  
+              <tbody className="divide-y divide-gray-100">
+                {approvedOrders.map(order => {
+                  const isExp = expandedRow === order.id;
                   return (
                     <>
-                      <tr key={order.id} className="hover:bg-yellow-50 transition-colors">
-                        <td className="px-6 py-4">
-                          <button
-                            onClick={() => setExpandedRow(isExpanded ? null : order.id)}
-                            className="p-1 hover:bg-gray-200 rounded transition-colors"
-                          >
-                            {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+                      <tr key={order.id} className="hover:bg-amber-50/30 transition-colors">
+                        <td className="px-5 py-4">
+                          <button onClick={() => setExpandedRow(isExp ? null : order.id)}
+                            className="p-1 hover:bg-gray-200 rounded-lg transition-colors">
+                            {isExp ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                           </button>
                         </td>
-
-                        <td className="px-6 py-4">
-                          <span className="font-mono font-semibold text-purple-600">
-                            {order.order_number}
+                        <td className="px-5 py-4">
+                          <span className="font-mono font-bold text-violet-600 text-sm">{order.order_number}</span>
+                        </td>
+                        <td className="px-5 py-4">
+                          <p className="font-semibold text-gray-900 text-sm">{order.customer_name}</p>
+                          {order.customer_email && <p className="text-xs text-gray-400 truncate max-w-[150px]">{order.customer_email}</p>}
+                        </td>
+                        <td className="px-5 py-4 text-center">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-violet-100 text-violet-700 rounded-full text-xs font-bold">
+                            <Package size={12} />{order.item_count || order.items?.length || 0}
                           </span>
                         </td>
-
-                        <td className="px-6 py-4">
-                          <div>
-                            <p className="font-semibold text-gray-900">{order.customer_name}</p>
-                            <p className="text-sm text-gray-500">{order.customer_email}</p>
-                          </div>
+                        <td className="px-5 py-4 text-right">
+                          <span className="font-bold text-gray-900 text-sm">${parseFloat(order.total).toLocaleString('es-AR')}</span>
                         </td>
-
-                        <td className="px-6 py-4 text-center">
-                          <span className="inline-flex items-center px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-semibold">
-                            <Package size={14} className="mr-1" />
-                            {order.item_count || order.items?.length || 0}
+                        <td className="px-5 py-4">
+                          <span className="text-xs text-gray-500">
+                            {new Date(order.approved_at || order.updated_at).toLocaleString('es-AR', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' })}
                           </span>
                         </td>
-
-                        <td className="px-6 py-4 text-right">
-                          <span className="text-lg font-bold text-gray-900">
-                            ${parseFloat(order.total).toLocaleString('es-AR')}
-                          </span>
-                        </td>
-
-                        <td className="px-6 py-4">
-                          <span className="text-sm text-gray-600">
-                            {new Date(order.approved_at || order.updated_at).toLocaleString('es-AR', {
-                              day: '2-digit',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit'
-                            })}
-                          </span>
-                        </td>
-
-                        {/* ✅ MODIFICADO: Botón con modal */}
-                        <td className="px-6 py-4">
-                          <div className="flex items-center justify-center">
-                            <button
-                              onClick={() => setShowConfirmModal(order)}
-                              disabled={actionLoading === order.id}
-                              className="px-4 py-2 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-lg font-medium transition-all shadow-md hover:shadow-lg flex items-center space-x-2 disabled:opacity-50"
-                            >
-                              {actionLoading === order.id ? (
-                                <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-                              ) : (
-                                <>
-                                  <Play size={16} />
-                                  <span>Iniciar Producción</span>
-                                </>
-                              )}
+                        <td className="px-5 py-4">
+                          <div className="flex justify-center">
+                            <button onClick={() => setShowConfirmModal(order)} disabled={actionLoading === order.id}
+                              className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-lg text-sm font-bold shadow-md transition-all disabled:opacity-50 active:scale-95">
+                              {actionLoading === order.id
+                                ? <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                                : <><Play size={14} /><span className="hidden sm:inline">Iniciar</span></>}
                             </button>
                           </div>
                         </td>
                       </tr>
 
-                      {/* Expanded Row */}
-                      {isExpanded && (
-                        <tr className="bg-gradient-to-r from-yellow-50 to-orange-50">
-                          <td colSpan="7" className="px-6 py-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {isExp && (
+                        <tr key={`${order.id}-exp`} className="bg-amber-50/30">
+                          <td colSpan={7} className="px-6 py-5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                              {/* Productos */}
                               <div>
-                                <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
-                                  <Package size={16} className="mr-2 text-purple-600" />
-                                  Productos a Fabricar
+                                <h4 className="text-xs font-bold text-gray-500 uppercase mb-2 flex items-center gap-1.5">
+                                  <Package size={13} className="text-violet-500" />Productos a fabricar
                                 </h4>
                                 <div className="space-y-2">
-                                  {order.items && order.items.length > 0 ? (
-                                    order.items.map((item, idx) => (
-                                      <div key={idx} className="bg-white p-3 rounded-lg border border-purple-200 flex justify-between items-center">
-                                        <div>
-                                          <p className="font-semibold text-gray-900">{item.product_name}</p>
-                                          <p className="text-xs text-gray-500">SKU: {item.sku}</p>
-                                        </div>
-                                        <span className="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-bold">
-                                          {item.quantity} uds
-                                        </span>
+                                  {order.items?.length > 0 ? order.items.map((item, idx) => (
+                                    <div key={idx} className="bg-white p-3 rounded-xl border border-violet-200 flex justify-between items-center">
+                                      <div>
+                                        <p className="font-semibold text-gray-900 text-sm">{item.product_name}</p>
+                                        <p className="text-xs text-gray-400 font-mono">SKU: {item.sku}</p>
                                       </div>
-                                    ))
-                                  ) : (
-                                    <p className="text-sm text-gray-500 italic">Cargando productos...</p>
-                                  )}
+                                      <span className="px-2.5 py-1 bg-violet-100 text-violet-700 rounded-full text-xs font-bold">
+                                        {item.quantity} u.
+                                      </span>
+                                    </div>
+                                  )) : <p className="text-xs text-gray-400 italic">Cargando productos...</p>}
                                 </div>
                               </div>
 
+                              {/* Info orden */}
                               <div>
-                                <h4 className="text-sm font-bold text-gray-700 mb-3">Información de la Orden</h4>
-                                <div className="space-y-2 text-sm bg-white p-4 rounded-lg border border-yellow-200">
-                                  <div className="flex items-center space-x-2">
-                                    <User size={14} className="text-yellow-600" />
-                                    <span className="font-semibold">Cliente:</span>
-                                    <span className="text-gray-700">{order.customer_name}</span>
+                                <h4 className="text-xs font-bold text-gray-500 uppercase mb-2">Info de la Orden</h4>
+                                <div className="bg-white p-4 rounded-xl border border-amber-200 space-y-2 text-xs">
+                                  <div className="flex items-center gap-2">
+                                    <User size={13} className="text-amber-500 flex-shrink-0" />
+                                    <span className="text-gray-500">Cliente:</span>
+                                    <span className="font-semibold text-gray-800">{order.customer_name}</span>
                                   </div>
-                                  <div className="flex items-center space-x-2">
-                                    <Hash size={14} className="text-yellow-600" />
-                                    <span className="font-semibold">Teléfono:</span>
-                                    <span className="text-gray-700">{order.customer_phone || 'N/A'}</span>
+                                  <div className="flex items-center gap-2">
+                                    <Hash size={13} className="text-amber-500 flex-shrink-0" />
+                                    <span className="text-gray-500">Teléfono:</span>
+                                    <span className="text-gray-800">{order.customer_phone || 'N/A'}</span>
                                   </div>
-                                  <div className="flex items-center space-x-2">
-                                    <Calendar size={14} className="text-yellow-600" />
-                                    <span className="font-semibold">Aprobada:</span>
-                                    <span className="text-gray-700">
-                                      {new Date(order.approved_at || order.updated_at).toLocaleString('es-AR')}
-                                    </span>
+                                  <div className="flex items-center gap-2">
+                                    <Calendar size={13} className="text-amber-500 flex-shrink-0" />
+                                    <span className="text-gray-500">Aprobada:</span>
+                                    <span className="text-gray-800">{new Date(order.approved_at || order.updated_at).toLocaleString('es-AR')}</span>
                                   </div>
                                   {order.admin_notes && (
-                                    <div className="pt-2 border-t">
-                                      <p className="font-semibold text-gray-600 mb-1">Notas del Admin:</p>
-                                      <p className="text-gray-700 italic">"{order.admin_notes}"</p>
+                                    <div className="pt-2 border-t border-amber-100">
+                                      <p className="text-gray-500 mb-0.5">Notas Admin:</p>
+                                      <p className="text-gray-700 italic text-xs">"{order.admin_notes}"</p>
                                     </div>
                                   )}
                                 </div>

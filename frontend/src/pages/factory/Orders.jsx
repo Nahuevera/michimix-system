@@ -1,47 +1,31 @@
 import { useState, useEffect } from 'react';
 import {
-  ClipboardList,
-  Search,
-  Calendar,
-  Package,
-  Filter,
-  Download,
-  ChevronDown,
-  ChevronRight,
-  Clock,
-  Play,
-  CheckCircle,
-  User,
-  X,
-  ChevronLeft,
-  ChevronsLeft,
-  ChevronsRight
+  ClipboardList, Search, Calendar, Package, Filter, Download,
+  ChevronDown, ChevronRight, Clock, Play, CheckCircle, User, X,
+  ChevronLeft, ChevronsLeft, ChevronsRight
 } from 'lucide-react';
 import { factoryService } from '../../services/api';
+import { logger } from '../../utils/logger';
 import * as XLSX from 'xlsx';
 
 const FactoryOrders = () => {
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatus, setFilterStatus] = useState('all');
-  const [expandedRow, setExpandedRow] = useState(null);
+  const [orders, setOrders]               = useState([]);
+  const [loading, setLoading]             = useState(true);
+  const [searchTerm, setSearchTerm]       = useState('');
+  const [filterStatus, setFilterStatus]   = useState('all');
+  const [expandedRow, setExpandedRow]     = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
-  const [sortConfig, setSortConfig] = useState({ key: 'created_at', direction: 'desc' });
-  
-  // ✅ Estados de paginación
-  const [currentPage, setCurrentPage] = useState(1);
+  const [sortConfig, setSortConfig]       = useState({ key: 'created_at', direction: 'desc' });
+  const [currentPage, setCurrentPage]     = useState(1);
+  const [dateFilterType, setDateFilterType] = useState('created');
+  const [startDate, setStartDate]         = useState('');
+  const [endDate, setEndDate]             = useState('');
+  const [showFilters, setShowFilters]     = useState(false); // mobile collapse
   const itemsPerPage = 15;
 
-  // ✅ NUEVO: Estados para filtros de fecha
-  const [dateFilterType, setDateFilterType] = useState('created'); // 'created' o 'started'
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-
-  useEffect(() => {
-    loadOrders();
-  }, []);
+  useEffect(() => { loadOrders(); }, []);
+  useEffect(() => { setCurrentPage(1); }, [searchTerm, filterStatus, startDate, endDate, dateFilterType]);
 
   const loadOrders = async () => {
     try {
@@ -49,583 +33,335 @@ const FactoryOrders = () => {
       const data = await factoryService.getProductionOrders({ page: 1, limit: 1000 });
       setOrders(data.productionOrders || []);
     } catch (error) {
-      console.error('Error loading orders:', error);
+      logger.error('Error loading orders:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  const getStatusConfig = (status) => {
-    const configs = {
-      'PENDING': {
-        label: 'Pendiente',
-        color: 'bg-yellow-100 text-yellow-800',
-        icon: Clock,
-        iconColor: 'text-yellow-600'
-      },
-      'IN_PROGRESS': {
-        label: 'En Producción',
-        color: 'bg-blue-100 text-blue-800',
-        icon: Play,
-        iconColor: 'text-blue-600'
-      },
-      'COMPLETED': {
-        label: 'Completado',
-        color: 'bg-green-100 text-green-800',
-        icon: CheckCircle,
-        iconColor: 'text-green-600'
-      }
-    };
-    return configs[status] || configs['PENDING'];
-  };
+  const getStatusConfig = (status) => ({
+    PENDING:     { label: 'Pendiente',      bg: 'bg-amber-50',   text: 'text-amber-700',   dot: 'bg-amber-400',   icon: Clock         },
+    IN_PROGRESS: { label: 'En Producción',  bg: 'bg-blue-50',    text: 'text-blue-700',    dot: 'bg-blue-400',    icon: Play          },
+    COMPLETED:   { label: 'Completado',     bg: 'bg-emerald-50', text: 'text-emerald-700', dot: 'bg-emerald-400', icon: CheckCircle   },
+  }[status] || { label: 'Pendiente', bg: 'bg-amber-50', text: 'text-amber-700', dot: 'bg-amber-400', icon: Clock });
 
-  // ✅ NUEVO: Filtro por rango de fechas
   const filterByDateRange = (order) => {
     if (!startDate && !endDate) return true;
-
-    const orderDate = new Date(
-      dateFilterType === 'created' ? order.created_at : order.started_at
-    );
-
-    // Si no tiene fecha de producción y estamos filtrando por producción, excluir
     if (dateFilterType === 'started' && !order.started_at) return false;
-
+    const orderDate = new Date(dateFilterType === 'created' ? order.created_at : order.started_at);
     if (startDate && endDate) {
-      const start = new Date(startDate);
-      const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999); // Incluir todo el día final
-      return orderDate >= start && orderDate <= end;
-    } else if (startDate) {
-      const start = new Date(startDate);
-      return orderDate >= start;
-    } else if (endDate) {
-      const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
-      return orderDate <= end;
+      const end = new Date(endDate); end.setHours(23,59,59,999);
+      return orderDate >= new Date(startDate) && orderDate <= end;
     }
-
+    if (startDate) return orderDate >= new Date(startDate);
+    if (endDate) { const end = new Date(endDate); end.setHours(23,59,59,999); return orderDate <= end; }
     return true;
   };
 
   const filteredOrders = orders
-    .filter(order =>
-      order.order_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      order.customer_name.toLowerCase().includes(searchTerm.toLowerCase())
+    .filter(o =>
+      o.order_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      o.customer_name.toLowerCase().includes(searchTerm.toLowerCase())
     )
-    .filter(order => filterStatus === 'all' || order.status === filterStatus)
+    .filter(o => filterStatus === 'all' || o.status === filterStatus)
     .filter(filterByDateRange)
     .sort((a, b) => {
-      const aValue = a[sortConfig.key];
-      const bValue = b[sortConfig.key];
-      
-      if (sortConfig.direction === 'asc') {
-        return aValue > bValue ? 1 : -1;
-      } else {
-        return aValue < bValue ? 1 : -1;
-      }
+      const av = a[sortConfig.key], bv = b[sortConfig.key];
+      return sortConfig.direction === 'asc' ? (av > bv ? 1 : -1) : (av < bv ? 1 : -1);
     });
 
-  // Calcular paginación
-  const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const paginatedOrders = filteredOrders.slice(startIndex, endIndex);
+  const totalPages     = Math.ceil(filteredOrders.length / itemsPerPage);
+  const startIndex     = (currentPage - 1) * itemsPerPage;
+  const paginatedOrders = filteredOrders.slice(startIndex, startIndex + itemsPerPage);
 
-  // Resetear página cuando cambian filtros
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, filterStatus, startDate, endDate, dateFilterType]);
+  const handleSort = (key) => setSortConfig({ key, direction: sortConfig.key === key && sortConfig.direction === 'asc' ? 'desc' : 'asc' });
 
-  const handleSort = (key) => {
-    setSortConfig({
-      key,
-      direction: sortConfig.key === key && sortConfig.direction === 'asc' ? 'desc' : 'asc'
-    });
-  };
+  const clearFilters = () => { setSearchTerm(''); setStartDate(''); setEndDate(''); setFilterStatus('all'); };
+  const hasFilters = searchTerm || startDate || endDate || filterStatus !== 'all';
 
-  // ✅ NUEVO: Limpiar filtros de fecha
-  const clearDateFilters = () => {
-    setStartDate('');
-    setEndDate('');
-  };
-
- const handleExportExcel = () => {
-    // Datos de las órdenes
-    const ordersData = filteredOrders.map(order => ({
-      'N° Orden': order.order_number,
-      'Cliente': order.customer_name,
-      'Email': order.customer_email || '-',
-      'Productos': order.item_count || 0,
-      'Estado': order.status,
-      'Creada': new Date(order.created_at).toLocaleDateString('es-AR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-      }),
-      'Iniciada': order.started_at 
-        ? new Date(order.started_at).toLocaleDateString('es-AR', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
-          })
-        : '-',
-      'Completada': order.completed_at
-        ? new Date(order.completed_at).toLocaleDateString('es-AR', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
-          })
-        : '-'
+  const handleExportExcel = () => {
+    const ordersData = filteredOrders.map(o => ({
+      'N° Orden': o.order_number, 'Cliente': o.customer_name, 'Email': o.customer_email || '-',
+      'Productos': o.item_count || 0, 'Estado': o.status,
+      'Creada':     new Date(o.created_at).toLocaleDateString('es-AR'),
+      'Iniciada':   o.started_at   ? new Date(o.started_at).toLocaleDateString('es-AR')   : '-',
+      'Completada': o.completed_at ? new Date(o.completed_at).toLocaleDateString('es-AR') : '-',
     }));
-
-    // Hoja de resumen
     const summaryData = [
-      { 'Métrica': 'Total de Órdenes', 'Valor': filteredOrders.length },
-      { 'Métrica': 'Órdenes Pendientes', 'Valor': filteredOrders.filter(o => o.status === 'PENDING').length },
-      { 'Métrica': 'En Producción', 'Valor': filteredOrders.filter(o => o.status === 'IN_PROGRESS').length },
-      { 'Métrica': 'Completadas', 'Valor': filteredOrders.filter(o => o.status === 'COMPLETED').length },
-      { 'Métrica': 'Fecha de Reporte', 'Valor': new Date().toLocaleString('es-AR') }
+      { 'Métrica': 'Total',           'Valor': filteredOrders.length },
+      { 'Métrica': 'Pendientes',      'Valor': filteredOrders.filter(o => o.status === 'PENDING').length },
+      { 'Métrica': 'En Producción',   'Valor': filteredOrders.filter(o => o.status === 'IN_PROGRESS').length },
+      { 'Métrica': 'Completadas',     'Valor': filteredOrders.filter(o => o.status === 'COMPLETED').length },
+      { 'Métrica': 'Fecha Reporte',   'Valor': new Date().toLocaleString('es-AR') },
+      ...(filterStatus !== 'all' ? [{ 'Métrica': 'Filtro Estado', 'Valor': filterStatus }] : []),
+      ...(startDate || endDate ? [{ 'Métrica': 'Rango Fechas', 'Valor': `${startDate||'Inicio'} - ${endDate||'Hoy'}` }] : []),
     ];
-
-    // Agregar filtros aplicados al resumen
-    if (filterStatus !== 'all') {
-      summaryData.push({
-        'Métrica': 'Filtro Estado',
-        'Valor': filterStatus
-      });
-    }
-
-    if (startDate || endDate) {
-      summaryData.push({
-        'Métrica': 'Rango de Fechas',
-        'Valor': `${startDate || 'Inicio'} - ${endDate || 'Hoy'}`
-      });
-    }
-
-    // Crear libro de Excel
     const wb = XLSX.utils.book_new();
-    
-    // Agregar hoja de resumen
-    const wsSummary = XLSX.utils.json_to_sheet(summaryData);
-    XLSX.utils.book_append_sheet(wb, wsSummary, 'Resumen');
-    
-    // Agregar hoja de órdenes
-    const wsOrders = XLSX.utils.json_to_sheet(ordersData);
-    XLSX.utils.book_append_sheet(wb, wsOrders, 'Órdenes');
-
-    // Generar nombre de archivo
-    const fileName = `Ordenes_Produccion_${
-      startDate ? startDate : 'Todas'
-    }_${
-      endDate ? endDate : new Date().toISOString().split('T')[0]
-    }.xlsx`;
-
-    // Descargar archivo
-    XLSX.writeFile(wb, fileName);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryData), 'Resumen');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ordersData),  'Órdenes');
+    XLSX.writeFile(wb, `Ordenes_Produccion_${startDate||'Todas'}_${endDate||new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
+  const SortableCol = ({ col, label }) => (
+    <th className="px-5 py-3.5 text-left text-xs font-bold text-gray-600 uppercase cursor-pointer hover:bg-gray-100 transition-colors"
+      onClick={() => handleSort(col)}>
+      <div className="flex items-center gap-1">
+        <span>{label}</span>
+        {sortConfig.key === col && (
+          <ChevronDown size={13} className={`transition-transform ${sortConfig.direction === 'asc' ? 'rotate-180' : ''}`} />
+        )}
+      </div>
+    </th>
+  );
+
+  /* ── Timeline (usado en expanded y modal) ── */
   const renderTimeline = (order) => {
     const steps = [
-      {
-        label: 'Creada',
-        date: order.created_at,
-        icon: Calendar,
-        color: 'purple',
-        completed: true
-      },
-      {
-        label: 'En Producción',
-        date: order.started_at,
-        icon: Play,
-        color: 'blue',
-        completed: !!order.started_at
-      },
-      {
-        label: 'Completada',
-        date: order.completed_at,
-        icon: CheckCircle,
-        color: 'green',
-        completed: !!order.completed_at
-      }
+      { label: 'Creada',        date: order.created_at,   color: 'violet',  icon: Calendar,     done: true               },
+      { label: 'En Producción', date: order.started_at,   color: 'blue',    icon: Play,         done: !!order.started_at  },
+      { label: 'Completada',    date: order.completed_at, color: 'emerald', icon: CheckCircle,  done: !!order.completed_at },
     ];
-
+    const colorMap = {
+      violet:  { ring: 'border-violet-500',  bg: 'bg-violet-100',  icon: 'text-violet-600',  bar: 'bg-violet-400'  },
+      blue:    { ring: 'border-blue-500',    bg: 'bg-blue-100',    icon: 'text-blue-600',    bar: 'bg-blue-400'    },
+      emerald: { ring: 'border-emerald-500', bg: 'bg-emerald-100', icon: 'text-emerald-600', bar: 'bg-emerald-400' },
+    };
     return (
-      <div className="flex items-center justify-between py-4">
-        {steps.map((step, index) => (
-          <div key={index} className="flex items-center flex-1">
-            <div className="flex flex-col items-center">
-              <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                step.completed 
-                  ? step.color === 'purple' ? 'bg-purple-100 border-2 border-purple-500'
-                  : step.color === 'blue' ? 'bg-blue-100 border-2 border-blue-500'
-                  : 'bg-green-100 border-2 border-green-500'
-                  : 'bg-gray-100 border-2 border-gray-300'
-              }`}>
-                <step.icon 
-                  size={20} 
-                  className={step.completed 
-                    ? step.color === 'purple' ? 'text-purple-600'
-                    : step.color === 'blue' ? 'text-blue-600'
-                    : 'text-green-600'
-                    : 'text-gray-400'
-                  } 
-                />
+      <div className="flex items-start justify-between py-3">
+        {steps.map((step, idx) => {
+          const c = step.done ? colorMap[step.color] : { ring: 'border-gray-300', bg: 'bg-gray-100', icon: 'text-gray-400', bar: 'bg-gray-200' };
+          return (
+            <div key={step.label} className="flex items-start flex-1">
+              <div className="flex flex-col items-center flex-shrink-0">
+                <div className={`w-10 h-10 rounded-full border-2 flex items-center justify-center ${c.bg} ${c.ring}`}>
+                  <step.icon size={17} className={c.icon} />
+                </div>
+                <p className={`text-[10px] font-semibold mt-1.5 text-center ${step.done ? 'text-gray-800' : 'text-gray-400'}`}>{step.label}</p>
+                {step.date && (
+                  <p className="text-[9px] text-gray-400 mt-0.5 text-center">
+                    {new Date(step.date).toLocaleDateString('es-AR', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' })}
+                  </p>
+                )}
               </div>
-              <p className={`text-xs font-medium mt-2 ${
-                step.completed ? 'text-gray-900' : 'text-gray-400'
-              }`}>
-                {step.label}
-              </p>
-              {step.date && (
-                <p className="text-xs text-gray-500 mt-1">
-                  {new Date(step.date).toLocaleDateString('es-AR', {
-                    day: '2-digit',
-                    month: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  })}
-                </p>
+              {idx < steps.length - 1 && (
+                <div className={`flex-1 h-0.5 mt-5 mx-1 ${steps[idx+1].done ? colorMap[steps[idx+1].color].bar : 'bg-gray-200'}`} />
               )}
             </div>
-            {index < steps.length - 1 && (
-              <div className={`flex-1 h-1 mx-2 ${
-                steps[index + 1].completed 
-                  ? steps[index + 1].color === 'blue' ? 'bg-blue-500'
-                  : 'bg-green-500'
-                  : 'bg-gray-300'
-              }`} />
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
     );
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 px-4 sm:px-0">
       {/* Header */}
-      <div className="bg-gradient-to-r from-purple-600 to-blue-600 rounded-2xl shadow-xl p-6 text-white">
-        <div className="flex items-center justify-between">
+      <div className="bg-gradient-to-r from-violet-600 to-blue-600 rounded-2xl shadow-xl p-6 sm:p-8 text-white">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold mb-2">Historial de Órdenes</h1>
-            <p className="text-purple-100">
-              {filteredOrders.length} orden{filteredOrders.length !== 1 ? 'es' : ''} encontrada{filteredOrders.length !== 1 ? 's' : ''}
-            </p>
+            <h1 className="text-2xl sm:text-3xl font-bold mb-1">Historial de Órdenes</h1>
+            <p className="text-violet-200 text-sm">{filteredOrders.length} orden{filteredOrders.length !== 1 ? 'es' : ''} encontrada{filteredOrders.length !== 1 ? 's' : ''}</p>
           </div>
-          <div className="hidden md:block p-4 bg-white/20 backdrop-blur-sm rounded-xl">
-            <ClipboardList size={48} />
-          </div>
+          <div className="hidden sm:flex p-3 bg-white/20 rounded-xl"><ClipboardList size={36} /></div>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-xl shadow-md p-6">
-        <div className="space-y-4">
-          {/* Primera fila: Búsqueda y Estado */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Search */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Buscar
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Buscar por orden o cliente..."
-                  className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                />
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-              </div>
+      {/* Filtros */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        {/* Toggle mobile */}
+        <button className="w-full flex items-center justify-between px-5 py-4 sm:hidden hover:bg-gray-50 transition-colors"
+          onClick={() => setShowFilters(!showFilters)}>
+          <div className="flex items-center gap-2">
+            <Filter size={17} className="text-violet-500" />
+            <span className="font-semibold text-gray-800 text-sm">Filtros</span>
+            {hasFilters && <span className="w-2 h-2 bg-violet-500 rounded-full" />}
+          </div>
+          <ChevronDown size={17} className={`text-gray-400 transition-transform ${showFilters ? 'rotate-180' : ''}`} />
+        </button>
+
+        <div className={`px-5 pb-5 ${showFilters ? 'block' : 'hidden sm:block'} pt-3 sm:pt-5`}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            {/* Búsqueda */}
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+              <input type="text" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
+                placeholder="Buscar por orden o cliente..."
+                className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-violet-400 text-sm" />
             </div>
 
-            {/* Status Filter */}
+            {/* Estado */}
+            <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
+              className="px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-violet-400 text-sm font-medium bg-white">
+              <option value="all">Todos los estados</option>
+              <option value="PENDING">⏱️ Pendiente</option>
+              <option value="IN_PROGRESS">🏭 En Producción</option>
+              <option value="COMPLETED">✅ Completado</option>
+            </select>
+          </div>
+
+          {/* Filtros de fecha */}
+          <div className="border-t border-gray-100 pt-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
+            {/* Tipo fecha */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Estado
-              </label>
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white"
-              >
-                <option value="all">Todos los estados</option>
-                <option value="PENDING">⏱️ Pendiente</option>
-                <option value="IN_PROGRESS">🏭 En Producción</option>
-                <option value="COMPLETED">✅ Completado</option>
+              <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1.5">Buscar por</label>
+              <select value={dateFilterType} onChange={e => setDateFilterType(e.target.value)}
+                className="w-full px-3 py-2.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-400 text-xs font-medium bg-white">
+                <option value="created">📅 Fecha creación</option>
+                <option value="started">🏭 Fecha producción</option>
               </select>
             </div>
-          </div>
 
-          {/* ✅ NUEVO: Segunda fila - Filtros de Fecha */}
-          <div className="border-t pt-4">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              {/* Tipo de fecha */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Buscar por
-                </label>
-                <select
-                  value={dateFilterType}
-                  onChange={(e) => setDateFilterType(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white font-medium"
-                >
-                  <option value="created">📅 Fecha de Creación</option>
-                  <option value="started">🏭 Fecha de Producción</option>
-                </select>
-              </div>
-
-              {/* Fecha desde */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Desde
-                </label>
-                <div className="relative">
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                </div>
-              </div>
-
-              {/* Fecha hasta */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Hasta
-                </label>
-                <div className="relative">
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                </div>
-              </div>
-
-              {/* Botón limpiar */}
-              <div className="flex items-end">
-                <button
-                  onClick={clearDateFilters}
-                  className="w-full px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl transition-colors font-medium"
-                >
-                  Limpiar Fechas
-                </button>
+            {/* Desde */}
+            <div>
+              <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1.5">Desde</label>
+              <div className="relative">
+                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-400 text-sm" />
               </div>
             </div>
 
-            {/* Indicador de filtro activo */}
-            {(startDate || endDate) && (
-              <div className="mt-3 flex items-center space-x-2 text-sm">
-                <Filter size={16} className="text-blue-600" />
-                <span className="text-gray-700">
-                  Filtrando por{' '}
-                  <span className="font-semibold text-blue-600">
-                    {dateFilterType === 'created' ? 'fecha de creación' : 'fecha de producción'}
-                  </span>
-                  {startDate && endDate && (
-                    <span> del <span className="font-semibold">{new Date(startDate).toLocaleDateString('es-AR')}</span> al <span className="font-semibold">{new Date(endDate).toLocaleDateString('es-AR')}</span></span>
-                  )}
-                  {startDate && !endDate && (
-                    <span> desde el <span className="font-semibold">{new Date(startDate).toLocaleDateString('es-AR')}</span></span>
-                  )}
-                  {!startDate && endDate && (
-                    <span> hasta el <span className="font-semibold">{new Date(endDate).toLocaleDateString('es-AR')}</span></span>
-                  )}
-                </span>
+            {/* Hasta */}
+            <div>
+              <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1.5">Hasta</label>
+              <div className="relative">
+                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2.5 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-400 text-sm" />
               </div>
-            )}
-          </div>
-        </div>
+            </div>
 
-        {/* Export Button */}
-        <div className="mt-4 pt-4 border-t flex justify-end">
-          <button
-            onClick={handleExportExcel}
-            className="flex items-center space-x-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors font-medium"
-          >
-            <Download size={18} />
-            <span>Exportar Excel ({filteredOrders.length} órdenes)</span>
-          </button>
+            {/* Limpiar */}
+            <div className="flex items-end">
+              <button onClick={() => { setStartDate(''); setEndDate(''); }}
+                className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-sm font-semibold transition-all">
+                Limpiar fechas
+              </button>
+            </div>
+          </div>
+
+          {/* Indicador filtro activo */}
+          {(startDate || endDate) && (
+            <div className="mt-3 flex items-center gap-2 text-xs text-gray-500">
+              <Filter size={13} className="text-blue-500" />
+              <span>
+                Filtrando por <span className="font-semibold text-blue-600">{dateFilterType === 'created' ? 'fecha de creación' : 'fecha de producción'}</span>
+                {startDate && endDate && <> del <span className="font-semibold">{new Date(startDate+'T00:00').toLocaleDateString('es-AR')}</span> al <span className="font-semibold">{new Date(endDate+'T00:00').toLocaleDateString('es-AR')}</span></>}
+                {startDate && !endDate && <> desde el <span className="font-semibold">{new Date(startDate+'T00:00').toLocaleDateString('es-AR')}</span></>}
+                {!startDate && endDate && <> hasta el <span className="font-semibold">{new Date(endDate+'T00:00').toLocaleDateString('es-AR')}</span></>}
+              </span>
+            </div>
+          )}
+
+          {/* Export */}
+          <div className="mt-4 pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+            {hasFilters && (
+              <button onClick={clearFilters}
+                className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 transition-colors">
+                <X size={13} />Limpiar todos los filtros
+              </button>
+            )}
+            <button onClick={handleExportExcel}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition-all shadow-md active:scale-95 sm:ml-auto">
+              <Download size={16} />
+              <span>Exportar Excel ({filteredOrders.length})</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Orders Table */}
+      {/* Tabla */}
       {loading ? (
-        <div className="bg-white rounded-xl shadow-md p-12 text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-purple-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 font-medium">Cargando órdenes...</p>
+        <div className="bg-white rounded-2xl p-16 text-center border border-gray-100">
+          <div className="relative w-14 h-14 mx-auto mb-4">
+            <div className="absolute inset-0 animate-spin rounded-full border-4 border-gray-100" />
+            <div className="absolute inset-0 animate-spin rounded-full border-4 border-violet-500 border-t-transparent" />
+          </div>
+          <p className="text-gray-400 text-sm">Cargando órdenes...</p>
         </div>
       ) : filteredOrders.length === 0 ? (
-        <div className="bg-white rounded-xl shadow-md p-12 text-center">
-          <ClipboardList className="mx-auto text-gray-300 mb-4" size={64} />
-          <h3 className="text-xl font-semibold text-gray-900 mb-2">No hay órdenes</h3>
-          <p className="text-gray-600">
-            {searchTerm || startDate || endDate
-              ? 'No se encontraron resultados con los filtros aplicados'
-              : 'No hay órdenes de producción disponibles'
-            }
+        <div className="bg-white rounded-2xl p-16 text-center border border-gray-100">
+          <ClipboardList className="mx-auto text-gray-200 mb-3" size={52} />
+          <p className="text-lg font-semibold text-gray-800 mb-1">Sin órdenes</p>
+          <p className="text-sm text-gray-400 mb-4">
+            {hasFilters ? 'Sin resultados con los filtros aplicados' : 'No hay órdenes de producción disponibles'}
           </p>
-          {(searchTerm || startDate || endDate || filterStatus !== 'all') && (
-            <button
-              onClick={() => {
-                setSearchTerm('');
-                setStartDate('');
-                setEndDate('');
-                setFilterStatus('all');
-              }}
-              className="mt-4 px-6 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors font-medium"
-            >
-              Limpiar todos los filtros
+          {hasFilters && (
+            <button onClick={clearFilters}
+              className="px-5 py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-semibold shadow-md">
+              Limpiar filtros
             </button>
           )}
         </div>
       ) : (
         <>
-          <div className="bg-white rounded-xl shadow-md overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gradient-to-r from-purple-50 to-blue-50">
+              <table className="w-full min-w-[620px]">
+                <thead className="bg-gradient-to-r from-violet-50 to-blue-50 border-b border-gray-200">
                   <tr>
-                    <th className="px-6 py-4 text-left">
-                      <button
-                        onClick={() => handleSort('order_number')}
-                        className="flex items-center space-x-1 text-xs font-semibold text-gray-700 uppercase hover:text-purple-600"
-                      >
-                        <span>Orden</span>
-                        {sortConfig.key === 'order_number' && (
-                          <ChevronDown className={`transform ${sortConfig.direction === 'asc' ? 'rotate-180' : ''}`} size={14} />
-                        )}
-                      </button>
-                    </th>
-                    <th className="px-6 py-4 text-left">
-                      <button
-                        onClick={() => handleSort('customer_name')}
-                        className="flex items-center space-x-1 text-xs font-semibold text-gray-700 uppercase hover:text-purple-600"
-                      >
-                        <span>Cliente</span>
-                        {sortConfig.key === 'customer_name' && (
-                          <ChevronDown className={`transform ${sortConfig.direction === 'asc' ? 'rotate-180' : ''}`} size={14} />
-                        )}
-                      </button>
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase">
-                      Productos
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase">
-                      Estado
-                    </th>
-                    <th className="px-6 py-4 text-left">
-                      <button
-                        onClick={() => handleSort('created_at')}
-                        className="flex items-center space-x-1 text-xs font-semibold text-gray-700 uppercase hover:text-purple-600"
-                      >
-                        <span>Creada</span>
-                        {sortConfig.key === 'created_at' && (
-                          <ChevronDown className={`transform ${sortConfig.direction === 'asc' ? 'rotate-180' : ''}`} size={14} />
-                        )}
-                      </button>
-                    </th>
-                    <th className="px-6 py-4 text-left">
-                      <button
-                        onClick={() => handleSort('started_at')}
-                        className="flex items-center space-x-1 text-xs font-semibold text-gray-700 uppercase hover:text-blue-600"
-                      >
-                        <span>Iniciada</span>
-                        {sortConfig.key === 'started_at' && (
-                          <ChevronDown className={`transform ${sortConfig.direction === 'asc' ? 'rotate-180' : ''}`} size={14} />
-                        )}
-                      </button>
-                    </th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-gray-700 uppercase">
-                      Acciones
-                    </th>
+                    <th className="px-5 py-3.5 w-10" />
+                    <SortableCol col="order_number"  label="Orden"   />
+                    <SortableCol col="customer_name" label="Cliente" />
+                    <th className="px-5 py-3.5 text-left text-xs font-bold text-gray-600 uppercase">Prods.</th>
+                    <th className="px-5 py-3.5 text-left text-xs font-bold text-gray-600 uppercase">Estado</th>
+                    <SortableCol col="created_at"    label="Creada"  />
+                    <SortableCol col="started_at"    label="Iniciada" />
+                    <th className="px-5 py-3.5 text-center text-xs font-bold text-gray-600 uppercase">Ver</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {paginatedOrders.map((order) => {
-                    const statusConfig = getStatusConfig(order.status);
-                    const StatusIcon = statusConfig.icon;
-                    const isExpanded = expandedRow === order.id;
-
+                <tbody className="divide-y divide-gray-100">
+                  {paginatedOrders.map(order => {
+                    const sc    = getStatusConfig(order.status);
+                    const ScIcon = sc.icon;
+                    const isExp = expandedRow === order.id;
                     return (
                       <>
-                        <tr key={order.id} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-6 py-4">
-                            <span className="font-mono font-semibold text-purple-600">{order.order_number}</span>
+                        <tr key={order.id} className="hover:bg-violet-50/20 transition-colors">
+                          <td className="px-5 py-3.5">
+                            <button onClick={() => setExpandedRow(isExp ? null : order.id)}
+                              className="p-1 hover:bg-gray-200 rounded-lg transition-colors">
+                              {isExp ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                            </button>
                           </td>
-                          <td className="px-6 py-4">
-                            <div className="flex items-center space-x-2">
-                              <User size={16} className="text-gray-400" />
-                              <span className="text-gray-700">{order.customer_name}</span>
-                            </div>
+                          <td className="px-5 py-3.5">
+                            <span className="font-mono font-bold text-violet-600 text-sm">{order.order_number}</span>
                           </td>
-                          <td className="px-6 py-4">
-                            <div className="flex items-center space-x-2">
-                              <Package size={16} className="text-gray-400" />
-                              <span className="text-gray-700 font-medium">{order.item_count || 0}</span>
-                            </div>
+                          <td className="px-5 py-3.5">
+                            <p className="font-semibold text-gray-900 text-sm">{order.customer_name}</p>
+                            {order.customer_email && <p className="text-xs text-gray-400 truncate max-w-[150px]">{order.customer_email}</p>}
                           </td>
-                          <td className="px-6 py-4">
-                            <span className={`inline-flex items-center space-x-2 px-3 py-1 rounded-full text-xs font-bold ${statusConfig.color}`}>
-                              <StatusIcon size={14} />
-                              <span>{statusConfig.label}</span>
+                          <td className="px-5 py-3.5">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-violet-100 text-violet-700 rounded-full text-xs font-bold">
+                              <Package size={11} />{order.item_count || 0}
                             </span>
                           </td>
-                          <td className="px-6 py-4">
-                            <div className="text-sm text-gray-600">
-                              {new Date(order.created_at).toLocaleDateString('es-AR', {
-                                day: '2-digit',
-                                month: 'short',
-                                year: 'numeric'
-                              })}
-                            </div>
+                          <td className="px-5 py-3.5">
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${sc.bg} ${sc.text}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${sc.dot}`} />
+                              <ScIcon size={11} />{sc.label}
+                            </span>
                           </td>
-                          <td className="px-6 py-4">
-                            <div className="text-sm text-gray-600">
-                              {order.started_at ? (
-                                new Date(order.started_at).toLocaleDateString('es-AR', {
-                                  day: '2-digit',
-                                  month: 'short',
-                                  year: 'numeric'
-                                })
-                              ) : (
-                                <span className="text-gray-400">-</span>
-                              )}
-                            </div>
+                          <td className="px-5 py-3.5">
+                            <span className="text-xs text-gray-500">{new Date(order.created_at).toLocaleDateString('es-AR', { day:'2-digit', month:'short', year:'numeric' })}</span>
                           </td>
-                          <td className="px-6 py-4">
-                            <div className="flex items-center justify-center space-x-2">
-                              <button
-                                onClick={() => setExpandedRow(isExpanded ? null : order.id)}
-                                className="p-2 hover:bg-purple-100 rounded-lg transition-colors"
-                                title="Ver timeline"
-                              >
-                                {isExpanded ? <ChevronDown size={18} className="text-purple-600" /> : <ChevronRight size={18} className="text-purple-600" />}
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setSelectedOrder(order);
-                                  setShowDetailModal(true);
-                                }}
-                                className="px-3 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg transition-colors text-sm font-medium"
-                              >
-                                Detalles
-                              </button>
-                            </div>
+                          <td className="px-5 py-3.5">
+                            <span className="text-xs text-gray-500">{order.started_at ? new Date(order.started_at).toLocaleDateString('es-AR', { day:'2-digit', month:'short', year:'numeric' }) : <span className="text-gray-300">—</span>}</span>
+                          </td>
+                          <td className="px-5 py-3.5 text-center">
+                            <button onClick={() => { setSelectedOrder(order); setShowDetailModal(true); }}
+                              className="px-3 py-1.5 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg text-xs font-bold transition-colors">
+                              Detalles
+                            </button>
                           </td>
                         </tr>
-                        {isExpanded && (
-                          <tr>
-                            <td colSpan="7" className="px-6 py-4 bg-gray-50">
-                              <div className="max-w-5xl mx-auto">
-                                {renderTimeline(order)}
-                              </div>
+
+                        {/* Expanded row — timeline */}
+                        {isExp && (
+                          <tr key={`${order.id}-exp`} className="bg-violet-50/20">
+                            <td colSpan={8} className="px-8 py-4">
+                              <p className="text-[10px] font-bold text-gray-400 uppercase mb-2">Timeline</p>
+                              {renderTimeline(order)}
                             </td>
                           </tr>
                         )}
@@ -639,161 +375,100 @@ const FactoryOrders = () => {
 
           {/* Paginación */}
           {totalPages > 1 && (
-            <div className="bg-white rounded-xl shadow-md p-4">
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-600">
-                  Mostrando {startIndex + 1} - {Math.min(endIndex, filteredOrders.length)} de {filteredOrders.length} órdenes
-                </div>
-                
-                <div className="flex items-center space-x-2">
-                  <button
-                    onClick={() => setCurrentPage(1)}
-                    disabled={currentPage === 1}
-                    className="p-2 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    title="Primera página"
-                  >
-                    <ChevronsLeft size={20} className="text-gray-600" />
-                  </button>
-
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                    disabled={currentPage === 1}
-                    className="p-2 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    title="Página anterior"
-                  >
-                    <ChevronLeft size={20} className="text-gray-600" />
-                  </button>
-
-                  <div className="flex items-center space-x-1">
-                    {Array.from({ length: totalPages }, (_, i) => i + 1)
-                      .filter(page => {
-                        return (
-                          page === 1 ||
-                          page === totalPages ||
-                          (page >= currentPage - 2 && page <= currentPage + 2)
-                        );
-                      })
-                      .map((page, index, array) => (
-                        <>
-                          {index > 0 && array[index - 1] !== page - 1 && (
-                            <span key={`ellipsis-${page}`} className="px-2 text-gray-400">...</span>
-                          )}
-                          <button
-                            key={page}
-                            onClick={() => setCurrentPage(page)}
-                            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                              currentPage === page
-                                ? 'bg-purple-600 text-white'
-                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                            }`}
-                          >
-                            {page}
-                          </button>
-                        </>
-                      ))}
-                  </div>
-
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                    disabled={currentPage === totalPages}
-                    className="p-2 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    title="Página siguiente"
-                  >
-                    <ChevronDown className="rotate-[-90deg] text-gray-600" size={20} />
-                  </button>
-
-                  <button
-                    onClick={() => setCurrentPage(totalPages)}
-                    disabled={currentPage === totalPages}
-                    className="p-2 rounded-lg hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    title="Última página"
-                  >
-                    <ChevronsRight size={20} className="text-gray-600" />
-                  </button>
-                </div>
+            <div className="bg-white rounded-2xl border border-gray-100 px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm">
+              <p className="text-xs text-gray-500">
+                <span className="font-semibold">{startIndex+1}</span>–<span className="font-semibold">{Math.min(startIndex+itemsPerPage, filteredOrders.length)}</span> de <span className="font-semibold">{filteredOrders.length}</span>
+              </p>
+              <div className="flex items-center gap-1.5">
+                <button onClick={() => setCurrentPage(1)} disabled={currentPage === 1}
+                  className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40"><ChevronsLeft size={16} /></button>
+                <button onClick={() => setCurrentPage(p => Math.max(1, p-1))} disabled={currentPage === 1}
+                  className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40"><ChevronLeft size={16} /></button>
+                {[...Array(totalPages)].map((_, i) => {
+                  const p = i+1;
+                  if (p === 1 || p === totalPages || (p >= currentPage-2 && p <= currentPage+2)) return (
+                    <button key={p} onClick={() => setCurrentPage(p)}
+                      className={`w-9 h-9 rounded-lg text-sm font-semibold transition-all ${
+                        currentPage === p ? 'bg-gradient-to-r from-violet-500 to-violet-600 text-white shadow-md' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                      }`}>{p}</button>
+                  );
+                  const prev = i > 0 ? i : null;
+                  if (prev !== null && p - ([...Array(totalPages)].map((_,j)=>j+1).filter(pp => pp===1||pp===totalPages||(pp>=currentPage-2&&pp<=currentPage+2))[([...Array(totalPages)].map((_,j)=>j+1).filter(pp => pp===1||pp===totalPages||(pp>=currentPage-2&&pp<=currentPage+2)).indexOf(p)-1)] > 1))
+                    return <span key={p} className="text-gray-400 text-xs">…</span>;
+                  return null;
+                }).filter(Boolean).reduce((acc, el, idx, arr) => {
+                  // Simple dedup of consecutive ellipsis
+                  if (el?.props?.children === '…' && acc[acc.length-1]?.props?.children === '…') return acc;
+                  return [...acc, el];
+                }, [])}
+                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p+1))} disabled={currentPage === totalPages}
+                  className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40"><ChevronDown className="rotate-[-90deg]" size={16} /></button>
+                <button onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages}
+                  className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40"><ChevronsRight size={16} /></button>
               </div>
             </div>
           )}
         </>
       )}
 
-      {/* Detail Modal */}
-{showDetailModal && selectedOrder && (
-  <div 
-    className="fixed inset-0 flex items-center justify-center p-4 z-50"
-    style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
-    onClick={() => setShowDetailModal(false)}
-  >
-    <div 
-      className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden shadow-2xl"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="bg-gradient-to-r from-purple-600 to-blue-600 p-6 text-white">
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-2xl font-bold mb-2">{selectedOrder.order_number}</h2>
-            <p className="text-purple-100 flex items-center space-x-2">
-              <User size={16} />
-              <span>{selectedOrder.customer_name}</span>
-            </p>
-          </div>
-          <button
-            onClick={() => setShowDetailModal(false)}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-          >
-            <X size={24} />
-          </button>
-        </div>
-      </div>
+      {/* Detail Modal — bottom sheet mobile */}
+      {showDetailModal && selectedOrder && (
+        <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
+          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }} onClick={() => setShowDetailModal(false)}>
+          <div className="bg-white w-full sm:max-w-3xl rounded-t-2xl sm:rounded-2xl max-h-[93vh] sm:max-h-[90vh] overflow-hidden shadow-2xl flex flex-col"
+            onClick={e => e.stopPropagation()}>
+            <div className="flex justify-center pt-3 sm:hidden flex-shrink-0"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
 
-      <div className="p-6 overflow-y-auto max-h-[calc(90vh-200px)]">
-        <div className="space-y-6">
-          <div>
-            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-4">Timeline de Producción</h3>
-            {renderTimeline(selectedOrder)}
-          </div>
-
-          <div>
-            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-3">
-              Productos ({selectedOrder.items?.length || 0})
-            </h3>
-            <div className="space-y-2">
-              {selectedOrder.items?.map((item, index) => (
-                <div key={index} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-                  <div>
-                    <p className="font-semibold text-gray-900">{item.product_name}</p>
-                    <p className="text-sm text-gray-500">{item.sku}</p>
-                  </div>
-                  <span className="text-2xl font-bold text-purple-600">x{item.quantity}</span>
-                </div>
-              )) || <p className="text-gray-500 text-center py-4">No hay items disponibles</p>}
-            </div>
-          </div>
-
-          {selectedOrder.notes && (
-            <div>
-              <h3 className="text-sm font-semibold text-gray-500 uppercase mb-3">Notas</h3>
-              <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl">
-                <p className="text-gray-700">{selectedOrder.notes}</p>
+            <div className="bg-gradient-to-r from-violet-600 to-blue-600 px-6 py-5 text-white flex items-start justify-between flex-shrink-0">
+              <div>
+                <h2 className="text-xl font-bold font-mono mb-0.5">{selectedOrder.order_number}</h2>
+                <p className="flex items-center gap-2 text-violet-200 text-sm"><User size={14} />{selectedOrder.customer_name}</p>
               </div>
+              <button onClick={() => setShowDetailModal(false)} className="p-1.5 hover:bg-white/20 rounded-lg"><X size={20} /></button>
             </div>
-          )}
-        </div>
-      </div>
 
-      <div className="p-6 border-t bg-gray-50 flex justify-end">
-        <button
-          onClick={() => setShowDetailModal(false)}
-          className="px-6 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg transition-colors font-medium"
-        >
-          Cerrar
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+            <div className="overflow-y-auto flex-1 p-5 sm:p-6 space-y-5">
+              {/* Timeline */}
+              <div>
+                <p className="text-[10px] font-bold text-gray-400 uppercase mb-2">Timeline de Producción</p>
+                {renderTimeline(selectedOrder)}
+              </div>
+
+              {/* Productos */}
+              <div>
+                <p className="text-[10px] font-bold text-gray-400 uppercase mb-3">Productos ({selectedOrder.items?.length || 0})</p>
+                <div className="space-y-2">
+                  {selectedOrder.items?.length > 0 ? selectedOrder.items.map((item, idx) => (
+                    <div key={idx} className="flex items-center justify-between p-3.5 bg-gray-50 rounded-xl border border-gray-100">
+                      <div>
+                        <p className="font-semibold text-gray-900 text-sm">{item.product_name}</p>
+                        <p className="text-xs text-gray-400 font-mono">{item.sku}</p>
+                      </div>
+                      <span className="text-xl font-bold text-violet-600">×{item.quantity}</span>
+                    </div>
+                  )) : <p className="text-center text-sm text-gray-400 py-4">Sin productos disponibles</p>}
+                </div>
+              </div>
+
+              {selectedOrder.notes && (
+                <div>
+                  <p className="text-[10px] font-bold text-gray-400 uppercase mb-2">Notas</p>
+                  <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl">
+                    <p className="text-sm text-gray-700">{selectedOrder.notes}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-4 border-t border-gray-100 bg-gray-50/50 flex-shrink-0 flex justify-end">
+              <button onClick={() => setShowDetailModal(false)}
+                className="px-6 py-2.5 bg-gray-800 hover:bg-gray-900 text-white rounded-xl font-semibold text-sm shadow-md transition-all">Cerrar</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
-}
+};
 
 export default FactoryOrders;

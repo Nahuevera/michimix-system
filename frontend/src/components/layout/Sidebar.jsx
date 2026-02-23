@@ -1,19 +1,9 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Home,
-  Package,
-  ShoppingCart,
-  Factory,
-  Users,
-  BarChart3,
-  LogOut,
-  UserCog,
-  AlertTriangle,
-  X,
-  ChevronRight,
+  Home, Package, ShoppingCart, Factory, Users,
+  BarChart3, LogOut, UserCog, AlertTriangle, X, ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
 
 const Sidebar = ({ onClose }) => {
   const location = useLocation();
@@ -21,15 +11,15 @@ const Sidebar = ({ onClose }) => {
   const navigate = useNavigate();
 
   const menuItems = [
-    { path: '/admin',              icon: Home,          label: 'Dashboard'      },
-    { path: '/admin/products',     icon: Package,       label: 'Productos'      },
-    { path: '/admin/orders',       icon: ShoppingCart,  label: 'Órdenes'        },
-    { path: '/admin/production',   icon: Factory,       label: 'Producción'     },
-    { path: '/admin/customers',    icon: Users,         label: 'Clientes'       },
-    { path: '/admin/reports',      icon: BarChart3,     label: 'Reportes'       },
-    { path: '/admin/users',        icon: UserCog,       label: 'Usuarios'       },
-    { path: '/admin/stock-alerts', icon: AlertTriangle, label: 'Alertas Stock'  },
-    { path: '/admin/raw-materials',icon: Package,       label: 'Insumos'        },
+    { path: '/admin',               icon: Home,          label: 'Dashboard'    },
+    { path: '/admin/products',      icon: Package,       label: 'Productos'    },
+    { path: '/admin/orders',        icon: ShoppingCart,  label: 'Órdenes'      },
+    { path: '/admin/production',    icon: Factory,       label: 'Producción'   },
+    { path: '/admin/customers',     icon: Users,         label: 'Clientes'     },
+    { path: '/admin/reports',       icon: BarChart3,     label: 'Reportes'     },
+    { path: '/admin/users',         icon: UserCog,       label: 'Usuarios'     },
+    { path: '/admin/stock-alerts',  icon: AlertTriangle, label: 'Alertas Stock'},
+    { path: '/admin/raw-materials', icon: Package,       label: 'Insumos'      },
   ];
 
   const isActive = (path) => {
@@ -43,37 +33,41 @@ const Sidebar = ({ onClose }) => {
   };
 
   return (
-    <div className="w-64 bg-gray-700 h-full flex flex-col shadow-xl">
+    <div className="w-64 bg-white border-r border-gray-200 h-full flex flex-col shadow-lg">
 
-      {/* ── Logo + botón cerrar (solo mobile) ─────────────────────── */}
-      <div className="flex items-center justify-between px-6 py-5 border-b border-gray-600">
-        <div>
-          <h1 className="text-xl font-bold text-white leading-none">MichiMix</h1>
-          <p className="text-xs text-gray-400 mt-0.5">Admin Panel</p>
+      {/* ── Logo + botón cerrar ────────────────────────────────────── */}
+      <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 bg-blue-900 rounded-md">
+            <Factory size={17} className="text-white" />
+          </div>
+          <div>
+            <h1 className="text-sm font-bold text-blue-900 leading-none">MichiMix</h1>
+            <p className="text-[11px] text-gray-400 mt-0.5">Admin Panel</p>
+          </div>
         </div>
-        {/* Botón X solo visible en mobile */}
         {onClose && (
           <button
             onClick={onClose}
-            className="lg:hidden p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-600 transition-colors"
+            className="lg:hidden p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
             aria-label="Cerrar menú"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         )}
       </div>
 
       {/* ── User Info ──────────────────────────────────────────────── */}
-      <div className="px-4 py-3 border-b border-gray-600 bg-gray-800/40">
+      <div className="px-4 py-3 border-b border-gray-200 bg-blue-50">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-purple-600 rounded-full flex items-center justify-center flex-shrink-0">
+          <div className="w-9 h-9 bg-blue-900 rounded-full flex items-center justify-center flex-shrink-0 ring-2 ring-blue-200">
             <span className="text-white font-bold text-sm">
               {user?.email?.[0].toUpperCase()}
             </span>
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-medium text-white truncate">{user?.email}</p>
-            <p className="text-xs text-gray-400">{user?.role}</p>
+            <p className="text-sm font-semibold text-blue-900 truncate">{user?.email}</p>
+            <p className="text-[11px] text-gray-400 capitalize">{user?.role}</p>
           </div>
         </div>
       </div>
@@ -88,30 +82,30 @@ const Sidebar = ({ onClose }) => {
             <Link
               key={item.path}
               to={item.path}
-              onClick={onClose}   // cierra sidebar en mobile al navegar
+              onClick={onClose}
               className={`
-                flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all group
+                flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all
                 ${active
-                  ? 'bg-purple-600 text-white shadow-lg shadow-purple-900/30'
-                  : 'text-gray-300 hover:bg-gray-600 hover:text-white'
+                  ? 'bg-blue-900 text-white shadow-sm'
+                  : 'text-gray-500 hover:bg-blue-50 hover:text-blue-900'
                 }
               `}
             >
-              <Icon size={18} className="flex-shrink-0" />
+              <Icon size={17} className="flex-shrink-0" />
               <span className="font-medium text-sm flex-1">{item.label}</span>
-              {active && <ChevronRight size={14} className="opacity-70" />}
+              {active && <ChevronRight size={13} className="opacity-60" />}
             </Link>
           );
         })}
       </nav>
 
       {/* ── Logout ─────────────────────────────────────────────────── */}
-      <div className="px-3 py-4 border-t border-gray-600">
+      <div className="px-3 py-4 border-t border-gray-200">
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-red-600/20 hover:text-red-400 transition-all"
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition-all"
         >
-          <LogOut size={18} />
+          <LogOut size={17} />
           <span className="font-medium text-sm">Cerrar Sesión</span>
         </button>
       </div>

@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { orderService, inventoryService, factoryService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { logger } from '../../utils/logger';
+
 
 /* ─────────────────────────────
    STAT CARD

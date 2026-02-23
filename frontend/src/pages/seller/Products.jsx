@@ -1,392 +1,264 @@
 import { useState, useEffect } from 'react';
-import { 
-  Search, 
-  Package, 
-  Filter,
-  X,
-  ChevronDown,
-  ChevronRight,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
-  ChevronLeft,
-  ChevronRight as ChevronRightIcon,
-  DollarSign,
-  Tag,
-  Box,
-  CheckCircle,
-  AlertCircle
+import {
+  Search, Package, Filter, X, ChevronDown, ChevronRight,
+  ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft,
+  ChevronRight as ChevronRightIcon, DollarSign, Tag, Box
 } from 'lucide-react';
 import { inventoryService } from '../../services/api';
+import { logger } from '../../utils/logger';
 
 const SellerProducts = () => {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterLine, setFilterLine] = useState('all');
+  const [products, setProducts]       = useState([]);
+  const [loading, setLoading]         = useState(true);
+  const [searchTerm, setSearchTerm]   = useState('');
+  const [filterLine, setFilterLine]   = useState('all');
   const [expandedRow, setExpandedRow] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
-  
+  const [sortConfig, setSortConfig]   = useState({ key: 'name', direction: 'asc' });
   const itemsPerPage = 15;
 
-  useEffect(() => {
-    loadProducts();
-  }, [filterLine]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm]);
+  useEffect(() => { loadProducts(); }, [filterLine]);
+  useEffect(() => { setCurrentPage(1); }, [searchTerm]);
 
   const loadProducts = async () => {
     try {
       setLoading(true);
       const params = { page: 1, limit: 1000 };
-      
-      if (filterLine !== 'all') {
-        params.product_line = filterLine;
-      }
-
+      if (filterLine !== 'all') params.product_line = filterLine;
       const data = await inventoryService.getProducts(params);
       setProducts(data.products || []);
     } catch (error) {
-      console.error('Error loading products:', error);
+      logger.error('Error loading products:', error);
       setProducts([]);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSort = (key) => {
-    let direction = 'asc';
-    if (sortConfig.key === key && sortConfig.direction === 'asc') {
-      direction = 'desc';
-    }
-    setSortConfig({ key, direction });
-  };
+  const handleSort = (key) => setSortConfig({
+    key,
+    direction: sortConfig.key === key && sortConfig.direction === 'asc' ? 'desc' : 'asc'
+  });
 
-  // Filtrar productos por término de búsqueda
-  let filteredProducts = products.filter(p =>
-    p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.sku.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  // Ordenar productos
-  if (sortConfig.key) {
-    filteredProducts = [...filteredProducts].sort((a, b) => {
-      let aValue = a[sortConfig.key];
-      let bValue = b[sortConfig.key];
-
+  let filtered = products
+    .filter(p =>
+      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      p.sku.toLowerCase().includes(searchTerm.toLowerCase())
+    )
+    .sort((a, b) => {
+      let av = a[sortConfig.key], bv = b[sortConfig.key];
       if (sortConfig.key === 'stock' || sortConfig.key.includes('price')) {
-        aValue = parseFloat(aValue || 0);
-        bValue = parseFloat(bValue || 0);
-      } else if (typeof aValue === 'string') {
-        aValue = aValue.toLowerCase();
-        bValue = bValue.toLowerCase();
-      }
-
-      if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
-      if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+        av = parseFloat(av || 0); bv = parseFloat(bv || 0);
+      } else if (typeof av === 'string') { av = av.toLowerCase(); bv = bv.toLowerCase(); }
+      if (av < bv) return sortConfig.direction === 'asc' ? -1 :  1;
+      if (av > bv) return sortConfig.direction === 'asc' ?  1 : -1;
       return 0;
     });
-  }
 
-  // Paginación
-  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const currentProducts = filteredProducts.slice(startIndex, startIndex + itemsPerPage);
+  const totalPages      = Math.ceil(filtered.length / itemsPerPage);
+  const startIndex      = (currentPage - 1) * itemsPerPage;
+  const currentProducts = filtered.slice(startIndex, startIndex + itemsPerPage);
 
-  const getStockStatus = (product) => {
-    if (product.stock === 0) {
-      return { color: 'bg-red-500', bgLight: 'bg-red-50', textColor: 'text-red-700', label: 'Sin Stock' };
-    } else if (product.stock <= product.min_stock) {
-      return { color: 'bg-yellow-500', bgLight: 'bg-yellow-50', textColor: 'text-yellow-700', label: 'Stock Bajo' };
-    } else {
-      return { color: 'bg-green-500', bgLight: 'bg-green-50', textColor: 'text-green-700', label: 'Disponible' };
-    }
+  const getStockStatus = (p) => {
+    if (p.stock === 0)            return { dot: 'bg-red-400',     bg: 'bg-red-50',     text: 'text-red-600',     label: 'Sin Stock'   };
+    if (p.stock <= p.min_stock)   return { dot: 'bg-amber-400',   bg: 'bg-amber-50',   text: 'text-amber-700',   label: 'Stock Bajo'  };
+    return                               { dot: 'bg-emerald-400', bg: 'bg-emerald-50', text: 'text-emerald-700', label: 'Disponible'  };
   };
 
   const SortableHeader = ({ column, label, className = '' }) => {
-    const isSorted = sortConfig.key === column;
+    const sorted = sortConfig.key === column;
     return (
-      <th 
-        className={`px-6 py-4 text-xs font-bold text-gray-700 uppercase cursor-pointer hover:bg-gray-200 transition-colors ${className}`}
-        onClick={() => handleSort(column)}
-      >
-        <div className="flex items-center space-x-2">
+      <th className={`px-5 py-4 text-xs font-bold text-gray-600 uppercase cursor-pointer hover:bg-gray-100 transition-colors ${className}`}
+        onClick={() => handleSort(column)}>
+        <div className="flex items-center gap-1.5">
           <span>{label}</span>
-          {isSorted ? (
-            sortConfig.direction === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />
-          ) : (
-            <ArrowUpDown size={14} className="text-gray-400" />
-          )}
+          {sorted
+            ? sortConfig.direction === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />
+            : <ArrowUpDown size={13} className="text-gray-300" />}
         </div>
       </th>
     );
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-green-50 to-gray-50">
-      <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-7xl mx-auto">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-emerald-50/30 to-gray-50">
+      <div className="px-4 sm:px-6 lg:px-8 py-5 sm:py-7 max-w-7xl mx-auto">
+
         {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center space-x-3 mb-2">
-            <div className="p-2 bg-gradient-to-br from-green-500 to-green-600 rounded-lg shadow-lg">
-              <Package className="text-white" size={24} />
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">Catálogo de Productos</h1>
+        <div className="flex items-center gap-3 mb-6">
+          <div className="p-2.5 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl shadow-lg">
+            <Package className="text-white" size={20} />
           </div>
-          <p className="text-gray-600 ml-14">
-            Explora productos disponibles • {filteredProducts.length} productos
-          </p>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Catálogo</h1>
+            <p className="text-xs text-gray-400">{filtered.length} productos</p>
+          </div>
         </div>
 
         {/* Filters */}
-        <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
           <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={17} />
+            <input type="text" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
               placeholder="Buscar por nombre o SKU..."
-              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all shadow-sm"
-            />
+              className="w-full pl-11 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-emerald-400 transition-all shadow-sm text-sm" />
           </div>
-
           <div className="relative">
-            <Filter className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-            <select
-              value={filterLine}
-              onChange={(e) => setFilterLine(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all shadow-sm font-medium text-gray-700"
-            >
+            <Filter className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={17} />
+            <select value={filterLine} onChange={e => setFilterLine(e.target.value)}
+              className="w-full pl-11 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:border-emerald-400 transition-all shadow-sm text-sm font-medium text-gray-700 appearance-none">
               <option value="all">Todas las líneas</option>
-              <option value="Classic">Classic</option>
-              <option value="Power">Power</option>
-              <option value="Super Power">Super Power</option>
-              <option value="Premium">Premium</option>
-              <option value="Aromas">Aromas</option>
+              {['Classic','Power','Super Power','Premium','Aromas'].map(l => <option key={l} value={l}>{l}</option>)}
             </select>
           </div>
         </div>
 
-        {/* Table */}
+        {/* Content */}
         {loading ? (
           <div className="flex items-center justify-center py-20">
-            <div className="text-center">
-              <div className="relative">
-                <div className="animate-spin rounded-full h-16 w-16 border-4 border-gray-200 mx-auto"></div>
-                <div className="animate-spin rounded-full h-16 w-16 border-4 border-green-600 border-t-transparent absolute top-0 left-1/2 transform -translate-x-1/2"></div>
-              </div>
-              <p className="mt-6 text-gray-600 font-medium">Cargando productos...</p>
+            <div className="relative w-14 h-14">
+              <div className="absolute inset-0 animate-spin rounded-full border-4 border-gray-100" />
+              <div className="absolute inset-0 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent" />
             </div>
           </div>
-        ) : filteredProducts.length === 0 ? (
-          <div className="text-center py-20 bg-white rounded-2xl shadow-lg">
-            <Package className="mx-auto text-gray-300 mb-4" size={64} />
-            <p className="text-xl font-semibold text-gray-900 mb-2">
-              {searchTerm 
-                ? 'No se encontraron productos' 
-                : filterLine !== 'all'
-                ? `No hay productos en la línea "${filterLine}"`
-                : 'No hay productos disponibles'}
-            </p>
-            <p className="text-gray-500 mb-6">
-              {searchTerm || filterLine !== 'all' ? 'Intenta con otros filtros' : ''}
-            </p>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-20 bg-white rounded-2xl shadow-sm border border-gray-100">
+            <Package className="mx-auto text-gray-200 mb-3" size={56} />
+            <p className="text-lg font-semibold text-gray-800 mb-1">Sin resultados</p>
+            <p className="text-sm text-gray-400 mb-5">Intenta con otros filtros</p>
             {(searchTerm || filterLine !== 'all') && (
-              <button
-                onClick={() => {
-                  setSearchTerm('');
-                  setFilterLine('all');
-                }}
-                className="inline-flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-xl font-medium shadow-lg"
-              >
-                <X size={20} />
-                <span>Limpiar Filtros</span>
+              <button onClick={() => { setSearchTerm(''); setFilterLine('all'); }}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-xl text-sm font-semibold shadow-lg">
+                <X size={16} />Limpiar Filtros
               </button>
             )}
           </div>
         ) : (
           <>
-            <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gradient-to-r from-gray-50 to-gray-100 border-b-2 border-gray-200">
+                <table className="w-full min-w-[620px]">
+                  <thead className="bg-gradient-to-r from-gray-50 to-gray-100/50 border-b border-gray-200">
                     <tr>
-                      <th className="px-6 py-4 w-12"></th>
-                      <SortableHeader column="name" label="Producto" className="text-left" />
-                      <SortableHeader column="sku" label="SKU" className="text-left" />
-                      <SortableHeader column="product_line" label="Línea" className="text-left" />
-                      <SortableHeader column="stock" label="Stock" className="text-center" />
-                      <SortableHeader column="price_retail" label="Precio Tienda" className="text-right" />
-                      <th className="px-6 py-4 text-center text-xs font-bold text-gray-700 uppercase">Estado</th>
+                      <th className="px-5 py-4 w-10" />
+                      <SortableHeader column="name"         label="Producto"     className="text-left" />
+                      <SortableHeader column="sku"          label="SKU"          className="text-left" />
+                      <SortableHeader column="product_line" label="Línea"        className="text-left" />
+                      <SortableHeader column="stock"        label="Stock"        className="text-center" />
+                      <SortableHeader column="price_retail" label="P. Tienda"    className="text-right" />
+                      <th className="px-5 py-4 text-center text-xs font-bold text-gray-600 uppercase">Estado</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-200">
-                    {currentProducts.map((product) => {
-                      const isExpanded = expandedRow === product.id;
-                      const stockStatus = getStockStatus(product);
-                      
+                  <tbody className="divide-y divide-gray-100">
+                    {currentProducts.map(product => {
+                      const isExp = expandedRow === product.id;
+                      const ss    = getStockStatus(product);
                       return (
                         <>
-                          <tr key={product.id} className="hover:bg-gray-50 transition-colors">
-                            <td className="px-6 py-4">
-                              <button
-                                onClick={() => setExpandedRow(isExpanded ? null : product.id)}
-                                className="p-1 hover:bg-gray-200 rounded transition-colors"
-                              >
-                                {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+                          <tr key={product.id} className="hover:bg-emerald-50/20 transition-colors">
+                            <td className="px-5 py-3.5">
+                              <button onClick={() => setExpandedRow(isExp ? null : product.id)}
+                                className="p-1 hover:bg-gray-200 rounded-lg transition-colors">
+                                {isExp ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                               </button>
                             </td>
-
-                            <td className="px-6 py-4">
-                              <div className="flex items-center space-x-3">
-                                <div className="flex-shrink-0 h-10 w-10 bg-gradient-to-br from-green-100 to-green-200 rounded-lg flex items-center justify-center">
-                                  <Box className="text-green-600" size={20} />
+                            <td className="px-5 py-3.5">
+                              <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-100 to-emerald-200 flex items-center justify-center flex-shrink-0">
+                                  <Box size={16} className="text-emerald-600" />
                                 </div>
                                 <div>
-                                  <p className="font-semibold text-gray-900">{product.name}</p>
-                                  {product.aroma && (
-                                    <p className="text-xs text-purple-600">🌸 {product.aroma}</p>
-                                  )}
+                                  <p className="font-semibold text-gray-900 text-sm leading-tight">{product.name}</p>
+                                  {product.aroma && <p className="text-[10px] text-violet-500 mt-0.5">🌸 {product.aroma}</p>}
                                 </div>
                               </div>
                             </td>
-
-                            <td className="px-6 py-4">
-                              <span className="font-mono text-sm text-gray-600">{product.sku}</span>
+                            <td className="px-5 py-3.5">
+                              <span className="font-mono text-xs text-gray-500">{product.sku}</span>
                             </td>
-
-                            <td className="px-6 py-4">
+                            <td className="px-5 py-3.5">
                               {product.product_line && (
-                                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700">
-                                  <Tag size={12} className="mr-1" />
-                                  {product.product_line}
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
+                                  <Tag size={10} />{product.product_line}
                                 </span>
                               )}
                             </td>
-
-                            <td className="px-6 py-4 text-center">
-                              <span className="text-lg font-bold text-gray-900">{product.stock}</span>
+                            <td className="px-5 py-3.5 text-center">
+                              <span className="font-bold text-gray-900">{product.stock}</span>
                             </td>
-
-                            <td className="px-6 py-4 text-right">
-                              <span className="text-lg font-bold text-green-600">
+                            <td className="px-5 py-3.5 text-right">
+                              <span className="font-bold text-emerald-600">
                                 ${parseFloat(product.price_retail || 0).toLocaleString('es-AR')}
                               </span>
                             </td>
-
-                            <td className="px-6 py-4 text-center">
-                              <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${stockStatus.bgLight} ${stockStatus.textColor}`}>
-                                <span className={`w-2 h-2 rounded-full ${stockStatus.color} mr-2`}></span>
-                                {stockStatus.label}
+                            <td className="px-5 py-3.5 text-center">
+                              <span className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full font-bold ${ss.bg} ${ss.text}`}>
+                                <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${ss.dot}`} />{ss.label}
                               </span>
                             </td>
                           </tr>
 
-                          {/* Expanded Row */}
-                          {isExpanded && (
-                            <tr className="bg-gradient-to-r from-gray-50 to-green-50">
-                              <td colSpan="7" className="px-6 py-6">
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                          {/* Expanded */}
+                          {isExp && (
+                            <tr key={`${product.id}-exp`} className="bg-emerald-50/20">
+                              <td colSpan={7} className="px-6 py-5">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                                   {/* Precios */}
-                                  <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
-                                    <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
-                                      <DollarSign size={16} className="mr-2 text-green-600" />
-                                      Lista de Precios
+                                  <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                                    <h4 className="text-xs font-bold text-gray-500 uppercase mb-3 flex items-center gap-1.5">
+                                      <DollarSign size={13} className="text-emerald-500" />Lista de Precios
                                     </h4>
-                                    <div className="space-y-3">
-                                      <div className="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
-                                        <span className="text-sm font-medium text-gray-700">Distribuidor</span>
-                                        <span className="text-lg font-bold text-blue-600">
-                                          ${parseFloat(product.price_distributor || 0).toLocaleString('es-AR')}
-                                        </span>
-                                      </div>
-                                      <div className="flex justify-between items-center p-3 bg-purple-50 rounded-lg">
-                                        <span className="text-sm font-medium text-gray-700">Pet-Shop</span>
-                                        <span className="text-lg font-bold text-purple-600">
-                                          ${parseFloat(product.price_petshop || 0).toLocaleString('es-AR')}
-                                        </span>
-                                      </div>
-                                      <div className="flex justify-between items-center p-3 bg-green-50 rounded-lg">
-                                        <span className="text-sm font-medium text-gray-700">Tienda</span>
-                                        <span className="text-lg font-bold text-green-600">
-                                          ${parseFloat(product.price_retail || 0).toLocaleString('es-AR')}
-                                        </span>
-                                      </div>
+                                    <div className="space-y-2">
+                                      {[
+                                        { label: 'Distribuidor', field: 'price_distributor', color: 'text-blue-600',    bg: 'bg-blue-50'    },
+                                        { label: 'Pet-Shop',     field: 'price_petshop',     color: 'text-violet-600', bg: 'bg-violet-50'  },
+                                        { label: 'Tienda',       field: 'price_retail',      color: 'text-emerald-600',bg: 'bg-emerald-50' },
+                                      ].map(({ label, field, color, bg }) => (
+                                        <div key={field} className={`flex justify-between items-center p-2.5 ${bg} rounded-lg`}>
+                                          <span className="text-xs font-medium text-gray-600">{label}</span>
+                                          <span className={`font-bold text-sm ${color}`}>
+                                            ${parseFloat(product[field] || 0).toLocaleString('es-AR')}
+                                          </span>
+                                        </div>
+                                      ))}
                                     </div>
                                   </div>
 
-                                  {/* Stock Info */}
-                                  <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
-                                    <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
-                                      <Package size={16} className="mr-2 text-blue-600" />
-                                      Información de Stock
+                                  {/* Stock */}
+                                  <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                                    <h4 className="text-xs font-bold text-gray-500 uppercase mb-3 flex items-center gap-1.5">
+                                      <Package size={13} className="text-blue-500" />Stock
                                     </h4>
-                                    <div className="space-y-3">
-                                      <div className="flex justify-between">
-                                        <span className="text-sm text-gray-600">Stock Actual:</span>
-                                        <span className="font-bold text-gray-900">{product.stock} unidades</span>
-                                      </div>
-                                      <div className="flex justify-between">
-                                        <span className="text-sm text-gray-600">Stock Mínimo:</span>
-                                        <span className="font-bold text-orange-600">{product.min_stock} unidades</span>
-                                      </div>
-                                      <div className="flex justify-between">
-                                        <span className="text-sm text-gray-600">Estado:</span>
-                                        <span className={`font-bold ${stockStatus.textColor}`}>
-                                          {stockStatus.label}
-                                        </span>
-                                      </div>
+                                    <div className="space-y-2 text-xs mb-3">
+                                      <div className="flex justify-between"><span className="text-gray-500">Actual</span><span className="font-bold text-gray-900">{product.stock} u.</span></div>
+                                      <div className="flex justify-between"><span className="text-gray-500">Mínimo</span><span className="font-bold text-orange-500">{product.min_stock} u.</span></div>
+                                      <div className="flex justify-between"><span className="text-gray-500">Estado</span><span className={`font-bold ${ss.text}`}>{ss.label}</span></div>
                                     </div>
-                                    
-                                    {/* Progress Bar */}
-                                    <div className="mt-4">
-                                      <div className="flex justify-between text-xs text-gray-600 mb-1">
-                                        <span>Nivel de stock</span>
+                                    <div>
+                                      <div className="flex justify-between text-[10px] text-gray-400 mb-1">
+                                        <span>Nivel</span>
                                         <span>{Math.round((product.stock / (product.min_stock * 2)) * 100)}%</span>
                                       </div>
-                                      <div className="w-full bg-gray-200 rounded-full h-2">
-                                        <div 
-                                          className={`h-2 rounded-full ${
-                                            product.stock === 0 ? 'bg-red-500' :
-                                            product.stock <= product.min_stock ? 'bg-yellow-500' :
-                                            'bg-green-500'
-                                          }`}
-                                          style={{ width: `${Math.min((product.stock / (product.min_stock * 2)) * 100, 100)}%` }}
-                                        ></div>
+                                      <div className="w-full bg-gray-200 rounded-full h-1.5">
+                                        <div className={`h-1.5 rounded-full transition-all ${ss.dot}`}
+                                          style={{ width: `${Math.min((product.stock / (product.min_stock * 2)) * 100, 100)}%` }} />
                                       </div>
                                     </div>
                                   </div>
 
-                                  {/* Product Details */}
-                                  <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
-                                    <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
-                                      <Box size={16} className="mr-2 text-purple-600" />
-                                      Detalles del Producto
+                                  {/* Detalles */}
+                                  <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                                    <h4 className="text-xs font-bold text-gray-500 uppercase mb-3 flex items-center gap-1.5">
+                                      <Box size={13} className="text-violet-500" />Detalles
                                     </h4>
-                                    <div className="space-y-2 text-sm">
-                                      <div className="flex justify-between">
-                                        <span className="text-gray-600">SKU:</span>
-                                        <span className="font-mono font-semibold text-gray-900">{product.sku}</span>
-                                      </div>
-                                      {product.product_line && (
-                                        <div className="flex justify-between">
-                                          <span className="text-gray-600">Línea:</span>
-                                          <span className="font-semibold text-blue-600">{product.product_line}</span>
-                                        </div>
-                                      )}
-                                      {product.aroma && (
-                                        <div className="flex justify-between">
-                                          <span className="text-gray-600">Aroma:</span>
-                                          <span className="font-semibold text-purple-600">{product.aroma}</span>
-                                        </div>
-                                      )}
-                                      <div className="flex justify-between pt-2 border-t">
-                                        <span className="text-gray-600">Estado:</span>
-                                        <span className={`font-bold ${product.active ? 'text-green-600' : 'text-red-600'}`}>
+                                    <div className="space-y-1.5 text-xs">
+                                      <div className="flex justify-between"><span className="text-gray-500">SKU</span><span className="font-mono font-bold text-gray-800">{product.sku}</span></div>
+                                      {product.product_line && <div className="flex justify-between"><span className="text-gray-500">Línea</span><span className="font-bold text-blue-600">{product.product_line}</span></div>}
+                                      {product.weight      && <div className="flex justify-between"><span className="text-gray-500">Peso</span><span className="font-bold text-gray-800">{product.weight}</span></div>}
+                                      {product.aroma       && <div className="flex justify-between"><span className="text-gray-500">Aroma</span><span className="font-bold text-violet-600">{product.aroma}</span></div>}
+                                      <div className="flex justify-between pt-1.5 border-t border-gray-100">
+                                        <span className="text-gray-500">Estado</span>
+                                        <span className={`font-bold ${product.active ? 'text-emerald-600' : 'text-red-500'}`}>
                                           {product.active ? '✓ Activo' : '✗ Inactivo'}
                                         </span>
                                       </div>
@@ -406,52 +278,26 @@ const SellerProducts = () => {
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="mt-6 flex items-center justify-between bg-white rounded-xl shadow-lg px-6 py-4">
-                <div className="text-sm text-gray-600">
-                  Mostrando <span className="font-semibold">{startIndex + 1}</span> a{' '}
-                  <span className="font-semibold">{Math.min(startIndex + itemsPerPage, filteredProducts.length)}</span> de{' '}
-                  <span className="font-semibold">{filteredProducts.length}</span> productos
-                </div>
-                <div className="flex items-center space-x-2">
-                  <button
-                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                    disabled={currentPage === 1}
-                    className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronLeft size={20} />
-                  </button>
-                  
-                  <div className="flex space-x-1">
-                    {[...Array(totalPages)].map((_, i) => {
-                      const page = i + 1;
-                      if (page === 1 || page === totalPages || (page >= currentPage - 1 && page <= currentPage + 1)) {
-                        return (
-                          <button
-                            key={page}
-                            onClick={() => setCurrentPage(page)}
-                            className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                              currentPage === page
-                                ? 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg'
-                                : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-                            }`}
-                          >
-                            {page}
-                          </button>
-                        );
-                      } else if (page === currentPage - 2 || page === currentPage + 2) {
-                        return <span key={page} className="px-2 text-gray-400">...</span>;
-                      }
-                      return null;
-                    })}
-                  </div>
-                  
-                  <button
-                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                    disabled={currentPage === totalPages}
-                    className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ChevronRightIcon size={20} />
-                  </button>
+              <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white rounded-xl border border-gray-100 px-5 py-3.5 shadow-sm">
+                <p className="text-xs text-gray-500">
+                  <span className="font-semibold">{startIndex+1}</span>–<span className="font-semibold">{Math.min(startIndex+itemsPerPage, filtered.length)}</span> de <span className="font-semibold">{filtered.length}</span>
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <button onClick={() => setCurrentPage(p => Math.max(1, p-1))} disabled={currentPage === 1}
+                    className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40"><ChevronLeft size={17} /></button>
+                  {[...Array(totalPages)].map((_, i) => {
+                    const p = i + 1;
+                    if (p === 1 || p === totalPages || (p >= currentPage-1 && p <= currentPage+1)) return (
+                      <button key={p} onClick={() => setCurrentPage(p)}
+                        className={`w-9 h-9 rounded-lg text-sm font-semibold transition-all ${
+                          currentPage === p ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-md' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                        }`}>{p}</button>
+                    );
+                    if (p === currentPage-2 || p === currentPage+2) return <span key={p} className="text-gray-400 text-xs">…</span>;
+                    return null;
+                  })}
+                  <button onClick={() => setCurrentPage(p => Math.min(totalPages, p+1))} disabled={currentPage === totalPages}
+                    className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40"><ChevronRightIcon size={17} /></button>
                 </div>
               </div>
             )}
