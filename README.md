@@ -35,13 +35,6 @@ Sistema de gestión de ventas, producción y logística basado en arquitectura d
 - Docker & Docker Compose
 - Git
 
-### Instalación
-
-```bash
-# Clonar repositorio
-git clone <repo-url>
-cd michimix-system
-
 # Instalar dependencias
 npm install
 
@@ -50,26 +43,7 @@ cp .env.example .env
 
 # Levantar servicios
 npm run dev
-```
 
-### Desarrollo
-
-```bash
-# Levantar todos los servicios
-npm run dev
-
-# Rebuild y levantar
-npm run dev:build
-
-# Ver logs
-npm run logs
-
-# Bajar servicios
-npm run down
-
-# Ejecutar tests
-npm test
-```
 
 ## 📁 Estructura del Proyecto
 
@@ -88,20 +62,16 @@ michimix-system/
 
 - **Backend**: Node.js + Express
 - **Frontend**: React.js
-- **Database**: PostgreSQL
+- **Database**: Mysql
 - **Cache/Queue**: Redis
 - **Real-time**: Socket.io
 - **Container**: Docker
 
 ## 📚 Documentación
 
-- [API Documentation](./docs/api/)
-- [Architecture](./docs/architecture/)
-- [Setup Guide](./docs/setup.md)
-
 ## 👥 Equipo
 
-MichiMix Development Team
+NahueDev Development Team
 
 ## 📄 Licencia
 
