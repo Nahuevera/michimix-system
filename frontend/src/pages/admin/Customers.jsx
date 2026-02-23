@@ -7,6 +7,7 @@ import {
   CheckCircle, AlertCircle
 } from 'lucide-react';
 import { orderService } from '../../services/api';
+import { logger } from '../../utils/logger';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
 import * as XLSX from 'xlsx';
 
@@ -17,7 +18,6 @@ const CustomerCard = ({ customer, onView, onEdit, isExpanded, onToggle }) => (
   <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
     <div className="p-4">
       <div className="flex items-start justify-between gap-3">
-        {/* Avatar + info */}
         <div className="flex items-start space-x-3 flex-1 min-w-0">
           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-100 to-purple-200 flex items-center justify-center flex-shrink-0">
             <User size={18} className="text-indigo-600" />
@@ -37,7 +37,6 @@ const CustomerCard = ({ customer, onView, onEdit, isExpanded, onToggle }) => (
           </div>
         </div>
 
-        {/* Órdenes badge */}
         <div className="flex flex-col items-end space-y-2 flex-shrink-0">
           <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
             (customer.total_orders || 0) > 0 ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
@@ -47,7 +46,6 @@ const CustomerCard = ({ customer, onView, onEdit, isExpanded, onToggle }) => (
         </div>
       </div>
 
-      {/* Acciones */}
       <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-50">
         <button
           onClick={onToggle}
@@ -66,7 +64,6 @@ const CustomerCard = ({ customer, onView, onEdit, isExpanded, onToggle }) => (
         </div>
       </div>
 
-      {/* Expandido */}
       {isExpanded && (
         <div className="mt-3 pt-3 border-t border-gray-100 space-y-2">
           {customer.phone && (
@@ -99,7 +96,7 @@ const CustomerCard = ({ customer, onView, onEdit, isExpanded, onToggle }) => (
 );
 
 /* ─────────────────────────────────────────
-   TABLA DE CLIENTES (desktop)
+   SORTABLE HEADER
 ───────────────────────────────────────── */
 const SortableHeader = ({ column, label, sortConfig, onSort, className = '' }) => {
   const isSorted = sortConfig.key === column;
@@ -153,8 +150,12 @@ const Customers = () => {
         setPagination(prev => ({ ...prev, total: data.pagination?.total || 0, totalPages: data.pagination?.totalPages || 0 }));
       }
       await loadStats();
-    } catch { showToast('Error al cargar clientes', 'error'); }
-    finally { setLoading(false); }
+    } catch (error) {
+      logger.error('Error loading customers:', error);
+      showToast('Error al cargar clientes', 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const loadStats = async () => {
@@ -168,7 +169,9 @@ const Customers = () => {
         withOrders: all.filter(c => c.total_orders > 0).length,
         newThisMonth: all.filter(c => new Date(c.created_at) >= first).length,
       });
-    } catch {}
+    } catch (error) {
+      logger.error('Error loading customer stats:', error);
+    }
   };
 
   const showToast = (message, type = 'success') => {
@@ -242,9 +245,9 @@ const Customers = () => {
         {/* ── STATS ── */}
         <div className="grid grid-cols-3 gap-3 mb-5">
           {[
-            { label: 'Total', value: stats.total, color: 'indigo', icon: UsersIcon },
-            { label: 'Con Órdenes', value: stats.withOrders, color: 'green', icon: ShoppingBag },
-            { label: 'Este Mes', value: stats.newThisMonth, color: 'blue', icon: TrendingUp },
+            { label: 'Total',       value: stats.total,        color: 'indigo', icon: UsersIcon   },
+            { label: 'Con Órdenes', value: stats.withOrders,   color: 'green',  icon: ShoppingBag },
+            { label: 'Este Mes',    value: stats.newThisMonth, color: 'blue',   icon: TrendingUp  },
           ].map(({ label, value, color, icon: Icon }) => (
             <div key={label} className="bg-white rounded-xl p-3 sm:p-5 shadow-sm border border-gray-100">
               <div className={`w-8 h-8 rounded-lg bg-${color}-100 flex items-center justify-center mb-2`}>
@@ -295,7 +298,7 @@ const Customers = () => {
           </div>
         ) : (
           <>
-            {/* ── MOBILE: tarjetas ── */}
+            {/* MOBILE: tarjetas */}
             <div className="sm:hidden space-y-3">
               {processedCustomers.map(customer => (
                 <CustomerCard
@@ -309,7 +312,7 @@ const Customers = () => {
               ))}
             </div>
 
-            {/* ── DESKTOP: tabla ── */}
+            {/* DESKTOP: tabla */}
             <div className="hidden sm:block bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100">
               <div className="overflow-x-auto">
                 <table className="w-full">
@@ -484,7 +487,7 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
       setLoadingOrders(true);
       orderService.getOrders({ customer_id: customer.id })
         .then(d => setCustomerOrders(d.orders || []))
-        .catch(() => {})
+        .catch((err) => { logger.error('Error loading customer orders:', err); })
         .finally(() => setLoadingOrders(false));
     }
   }, [mode, customer]);
@@ -498,6 +501,7 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
       else await orderService.updateCustomer(customer.id, formData);
       onSuccess();
     } catch (err) {
+      logger.error('Error saving customer:', err);
       setError(err.response?.data?.error || 'Error al guardar cliente');
     } finally {
       setLoading(false);
@@ -518,12 +522,10 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
         className="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[93vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Drag handle mobile */}
         <div className="flex justify-center pt-3 sm:hidden flex-shrink-0">
           <div className="w-10 h-1 bg-gray-300 rounded-full" />
         </div>
 
-        {/* Header */}
         <div className={`p-5 bg-gradient-to-r ${colors[mode]} text-white flex-shrink-0`}>
           <div className="flex items-start justify-between">
             <div>
@@ -538,7 +540,6 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
           </div>
         </div>
 
-        {/* Body */}
         <div className="overflow-y-auto flex-1 p-5">
           {error && (
             <div className="mb-4 p-3 bg-red-50 border-2 border-red-200 rounded-xl flex items-center space-x-2">
@@ -551,12 +552,12 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
             <div className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
-                  { label: 'Nombre', value: customer.name, highlight: true },
-                  { label: 'Email', value: customer.email },
-                  { label: 'Teléfono', value: customer.phone },
-                  { label: 'Ciudad', value: customer.city },
-                  { label: 'Provincia', value: customer.province },
-                  { label: 'Código Postal', value: customer.postal_code },
+                  { label: 'Nombre',        value: customer.name,        highlight: true },
+                  { label: 'Email',         value: customer.email        },
+                  { label: 'Teléfono',      value: customer.phone        },
+                  { label: 'Ciudad',        value: customer.city         },
+                  { label: 'Provincia',     value: customer.province     },
+                  { label: 'Código Postal', value: customer.postal_code  },
                 ].map(({ label, value, highlight }) => (
                   <div key={label} className={`p-4 rounded-xl border-2 ${highlight ? 'bg-indigo-50 border-indigo-200' : 'bg-gray-50 border-gray-100'}`}>
                     <p className="text-xs font-semibold text-gray-500 mb-1">{label}</p>
@@ -571,7 +572,6 @@ const CustomerModal = ({ mode, customer, onClose, onSuccess }) => {
                 )}
               </div>
 
-              {/* Órdenes */}
               <div className="border-t-2 border-gray-100 pt-5">
                 <h3 className="font-bold text-gray-900 mb-3 flex items-center space-x-2">
                   <ShoppingBag className="text-indigo-500" size={20} />

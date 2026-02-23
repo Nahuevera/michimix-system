@@ -6,7 +6,9 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { orderService, inventoryService, factoryService } from '../../services/api';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
+import { logger } from '../../utils/logger';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { logger } from '../../utils/logger';
 
 /* ─────────────────────────────
    STAT CARD
@@ -20,7 +22,7 @@ const StatCard = ({ icon: Icon, title, value, subtitle, color = 'blue', trend, o
     red:    'from-red-500 to-red-600',
     orange: 'from-orange-500 to-orange-600',
   };
-  const g = gradients[color];
+  const g = gradients[color] || gradients.blue;
   return (
     <div
       onClick={onClick}
@@ -33,7 +35,7 @@ const StatCard = ({ icon: Icon, title, value, subtitle, color = 'blue', trend, o
             <Icon size={20} className="text-white" />
           </div>
           {trend !== undefined && (
-            <div className={`flex items-center space-x-0.5 px-2 py-1 rounded-full text-xs font-bold ${trend >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+            <div className={`flex items-center gap-0.5 px-2 py-1 rounded-full text-xs font-bold ${trend >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
               {trend >= 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
               <span>{Math.abs(trend).toFixed(1)}%</span>
             </div>
@@ -86,7 +88,9 @@ const Dashboard = () => {
         factoryService.getProductionStats(),
         orderService.getOrders({ page: 1, limit: 100 }),
       ]);
+
       setStats({ orders: ordersData, inventory: inventoryData, production: productionData });
+
       setRecentActivity((recentOrders.orders || []).slice(0, 5).map(o => ({
         id: o.id,
         title: o.order_number,
@@ -95,6 +99,8 @@ const Dashboard = () => {
         time: new Date(o.created_at),
         icon: ShoppingCart,
       })));
+
+      // Construir trend últimos 7 días
       const last7 = {};
       const today = new Date();
       for (let i = 6; i >= 0; i--) {
@@ -108,8 +114,8 @@ const Dashboard = () => {
         if (last7[k]) { last7[k].ventas += parseFloat(o.total || 0); last7[k].ordenes += 1; }
       });
       setSalesTrend(Object.values(last7));
-    } catch (e) {
-      console.error(e);
+    } catch (err) {
+      logger.error('[Dashboard] loadStats:', err);
     } finally {
       setLoading(false);
     }
@@ -117,8 +123,8 @@ const Dashboard = () => {
 
   const getTimeAgo = (date) => {
     const s = Math.floor((new Date() - date) / 1000);
-    if (s < 60) return 'Ahora';
-    if (s < 3600) return `Hace ${Math.floor(s / 60)}m`;
+    if (s < 60)    return 'Ahora';
+    if (s < 3600)  return `Hace ${Math.floor(s / 60)}m`;
     if (s < 86400) return `Hace ${Math.floor(s / 3600)}h`;
     return `Hace ${Math.floor(s / 86400)}d`;
   };
@@ -135,9 +141,9 @@ const Dashboard = () => {
   }
 
   const totalProducts = stats.inventory?.total_products || 0;
-  const lowStock = stats.inventory?.low_stock_products || 0;
-  const outOfStock = stats.inventory?.out_of_stock_products || 0;
-  const healthyStock = totalProducts - lowStock - outOfStock;
+  const lowStock      = stats.inventory?.low_stock_products || 0;
+  const outOfStock    = stats.inventory?.out_of_stock_products || 0;
+  const healthyStock  = totalProducts - lowStock - outOfStock;
 
   const statusColors = {
     PENDIENTE: 'bg-yellow-100 text-yellow-700',
@@ -154,67 +160,59 @@ const Dashboard = () => {
           <div>
             <h1 className="text-xl sm:text-3xl font-bold text-gray-900">Dashboard</h1>
             <p className="text-xs sm:text-sm text-gray-400 mt-0.5 capitalize">
-              {new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}
+              {new Date().toLocaleDateString('es-AR', {
+                timeZone: 'America/Argentina/Buenos_Aires',
+                weekday: 'long', day: 'numeric', month: 'long'
+              })}
             </p>
           </div>
           <button
             onClick={loadStats}
-            className="flex items-center space-x-2 px-3 sm:px-5 py-2.5 bg-white hover:bg-gray-50 border-2 border-gray-200 rounded-xl text-sm font-medium text-gray-600 transition-all shadow-sm"
+            className="flex items-center gap-2 px-3 sm:px-5 py-2.5 bg-white hover:bg-gray-50 border-2 border-gray-200 rounded-xl text-sm font-medium text-gray-600 transition-all shadow-sm"
           >
             <RefreshCw size={16} />
             <span className="hidden sm:inline">Actualizar</span>
           </button>
         </div>
 
-        {/* ── STATS GRID ──
-             2 cols mobile, 4 cols desktop */}
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {/* ── STATS GRID — 2 cols mobile, 4 desktop ── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCard
-            icon={DollarSign}
-            title="Ingresos Totales"
+            icon={DollarSign} title="Ingresos Totales"
             value={`$${parseFloat(stats.orders?.total_revenue || 0).toLocaleString('es-AR')}`}
             subtitle={`${stats.orders?.total_orders || 0} órdenes`}
-            color="green"
-            trend={12.5}
+            color="green" trend={12.5}
           />
           <StatCard
-            icon={ShoppingCart}
-            title="Pendientes"
+            icon={ShoppingCart} title="Pendientes"
             value={stats.orders?.pending_orders || 0}
             subtitle="Requieren atención"
-            color="yellow"
-            trend={-5.2}
+            color="yellow" trend={-5.2}
           />
           <StatCard
-            icon={Package}
-            title="Productos"
+            icon={Package} title="Productos"
             value={stats.inventory?.active_products || 0}
             subtitle={`${lowStock} con stock bajo`}
-            color="blue"
-            trend={8.3}
+            color="blue" trend={8.3}
           />
           <StatCard
-            icon={Factory}
-            title="Producción"
+            icon={Factory} title="Producción"
             value={stats.production?.in_progress_orders || 0}
             subtitle={`${stats.production?.pending_orders || 0} pendientes`}
-            color="purple"
-            trend={15.7}
+            color="purple" trend={15.7}
           />
         </div>
 
-        {/* ── GRÁFICO + ACTIVIDAD
-             Stacked en mobile, side-by-side en lg ── */}
+        {/* ── GRÁFICO + ACTIVIDAD ── */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
-
-          {/* Gráfico — full en mobile, 2/3 en desktop */}
+          {/* Gráfico */}
           <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="font-bold text-gray-900">Tendencia de Ventas</h3>
                 <p className="text-xs text-gray-400">Últimos 7 días</p>
               </div>
-              <div className="flex items-center space-x-1.5 text-xs text-gray-500 bg-blue-50 px-3 py-1.5 rounded-full">
+              <div className="flex items-center gap-1.5 text-xs text-gray-500 bg-blue-50 px-3 py-1.5 rounded-full">
                 <Activity size={14} className="text-blue-500" />
                 <span className="font-medium">{salesTrend.reduce((s, d) => s + d.ordenes, 0)} órd.</span>
               </div>
@@ -246,14 +244,14 @@ const Dashboard = () => {
               {recentActivity.length > 0 ? recentActivity.map((a, i) => {
                 const Icon = a.icon;
                 return (
-                  <div key={i} className="flex items-start space-x-3 p-3 bg-gray-50 rounded-xl">
+                  <div key={i} className="flex items-start gap-3 p-3 bg-gray-50 rounded-xl">
                     <div className="p-1.5 bg-blue-100 rounded-lg flex-shrink-0">
                       <Icon size={14} className="text-blue-600" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold text-gray-900 truncate">{a.title}</p>
                       <p className="text-[11px] text-gray-500 truncate">{a.description}</p>
-                      <div className="flex items-center space-x-2 mt-1">
+                      <div className="flex items-center gap-2 mt-1">
                         <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${statusColors[a.status] || 'bg-gray-100 text-gray-600'}`}>
                           {a.status}
                         </span>
@@ -272,11 +270,10 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* ── STATUS CARDS
-             1 col mobile, 3 cols desktop ── */}
+        {/* ── STATUS CARDS — 1 col mobile, 3 desktop ── */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
 
-          {/* Estado de Órdenes */}
+          {/* Órdenes */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-gray-900 text-sm">Estado de Órdenes</h3>
@@ -289,7 +286,7 @@ const Dashboard = () => {
               { label: 'Rechazadas', value: stats.orders?.rejected_orders || 0,  color: 'red',    icon: AlertCircle },
             ].map(({ label, value, color, icon: Icon }) => (
               <div key={label} className={`flex items-center justify-between p-3 bg-${color}-50 rounded-xl mb-2 last:mb-0`}>
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center gap-2">
                   <div className={`p-1.5 bg-${color}-100 rounded-lg`}>
                     <Icon size={14} className={`text-${color}-600`} />
                   </div>
@@ -353,7 +350,7 @@ const Dashboard = () => {
             </div>
             {stats.production?.avg_production_time_minutes > 0 && (
               <div className="mt-3 flex items-center justify-between p-3 bg-gray-50 rounded-xl">
-                <div className="flex items-center space-x-1.5">
+                <div className="flex items-center gap-1.5">
                   <Clock size={14} className="text-purple-500" />
                   <span className="text-xs text-gray-600">Promedio</span>
                 </div>
@@ -365,39 +362,18 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* ── ACCIONES RÁPIDAS
-             2 cols mobile, 4 cols desktop ── */}
+        {/* ── ACCIONES RÁPIDAS — 2 cols mobile, 4 desktop ── */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
-          <div className="flex items-center space-x-2 mb-4">
+          <div className="flex items-center gap-2 mb-4">
             <Zap size={18} className="text-blue-500" />
             <h3 className="font-bold text-gray-900">Acciones Rápidas</h3>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
-              {
-                icon: ShoppingCart, color: 'blue', label: 'Órdenes Pendientes',
-                sub: `${stats.orders?.pending_orders || 0} esperando`,
-                onClick: () => navigate('/admin/orders?status=PENDIENTE'),
-                hover: 'hover:border-blue-200 hover:bg-blue-50/50',
-              },
-              {
-                icon: Package, color: 'green', label: 'Stock Bajo',
-                sub: `${lowStock} críticos`,
-                onClick: () => navigate('/admin/inventory'),
-                hover: 'hover:border-green-200 hover:bg-green-50/50',
-              },
-              {
-                icon: Factory, color: 'purple', label: 'Producción',
-                sub: `${stats.production?.in_progress_orders || 0} en proceso`,
-                onClick: () => navigate('/admin/orders'),
-                hover: 'hover:border-purple-200 hover:bg-purple-50/50',
-              },
-              {
-                icon: TrendingUp, color: 'orange', label: 'Reportes',
-                sub: 'Análisis completo',
-                onClick: () => navigate('/admin/reports'),
-                hover: 'hover:border-orange-200 hover:bg-orange-50/50',
-              },
+              { icon: ShoppingCart, color: 'blue',   label: 'Órdenes Pendientes', sub: `${stats.orders?.pending_orders || 0} esperando`,          onClick: () => navigate('/admin/orders?status=PENDIENTE'), hover: 'hover:border-blue-200 hover:bg-blue-50/50' },
+              { icon: Package,      color: 'green',  label: 'Stock Bajo',          sub: `${lowStock} críticos`,                                      onClick: () => navigate('/admin/inventory'),               hover: 'hover:border-green-200 hover:bg-green-50/50' },
+              { icon: Factory,      color: 'purple', label: 'Producción',          sub: `${stats.production?.in_progress_orders || 0} en proceso`,   onClick: () => navigate('/admin/orders'),                  hover: 'hover:border-purple-200 hover:bg-purple-50/50' },
+              { icon: TrendingUp,   color: 'orange', label: 'Reportes',            sub: 'Análisis completo',                                         onClick: () => navigate('/admin/reports'),                 hover: 'hover:border-orange-200 hover:bg-orange-50/50' },
             ].map(({ icon: Icon, color, label, sub, onClick, hover }) => (
               <button
                 key={label}

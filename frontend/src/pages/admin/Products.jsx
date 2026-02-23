@@ -5,6 +5,7 @@ import {
   ArrowUpDown, ArrowUp, ArrowDown, TrendingUp, TrendingDown, Minus
 } from 'lucide-react';
 import { inventoryService, stockService } from '../../services/api';
+import { logger } from '../../utils/logger';
 
 const Products = () => {
   const [products, setProducts]               = useState([]);
@@ -20,7 +21,7 @@ const Products = () => {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
-  const [sortConfig, setSortConfig]   = useState({ key: null, direction: 'asc' });
+  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
 
   useEffect(() => { loadProducts(); }, [filter]);
   useEffect(() => { setCurrentPage(1); }, [searchTerm]);
@@ -30,15 +31,14 @@ const Products = () => {
       setLoading(true);
       const params = { page: 1, limit: 1000 };
       if (filter === 'active') params.active = true;
-
       const { products: data = [] } = await inventoryService.getProducts(params);
-
       setProducts(
         filter === 'low_stock'
           ? data.filter(p => (p.current_stock ?? p.stock ?? 0) <= (p.min_stock ?? 0))
           : data
       );
-    } catch {
+    } catch (error) {
+      logger.error('Error loading products:', error);
       showToast('Error al cargar productos', 'error');
     } finally {
       setLoading(false);
@@ -50,7 +50,8 @@ const Products = () => {
       await inventoryService.updateProduct(product.id, { ...product, active: !product.active });
       showToast(product.active ? 'Producto desactivado' : 'Producto activado', 'success');
       loadProducts();
-    } catch {
+    } catch (error) {
+      logger.error('Error toggling product active state:', error);
       showToast('Error al cambiar estado del producto', 'error');
     }
   };
@@ -105,15 +106,15 @@ const Products = () => {
     });
   }
 
-  const totalPages    = Math.ceil(processedProducts.length / itemsPerPage);
-  const startIndex    = (currentPage - 1) * itemsPerPage;
-  const endIndex      = startIndex + itemsPerPage;
+  const totalPages      = Math.ceil(processedProducts.length / itemsPerPage);
+  const startIndex      = (currentPage - 1) * itemsPerPage;
+  const endIndex        = startIndex + itemsPerPage;
   const currentProducts = processedProducts.slice(startIndex, endIndex);
   const goToPage = (page) => { setCurrentPage(Math.max(1, Math.min(page, totalPages))); setExpandedRow(null); };
 
   const filterButtons = [
-    { id: 'all',       label: 'Todos',      icon: Package      },
-    { id: 'active',    label: 'Activos',    icon: CheckCircle  },
+    { id: 'all',       label: 'Todos',      icon: Package       },
+    { id: 'active',    label: 'Activos',    icon: CheckCircle   },
     { id: 'low_stock', label: 'Stock Bajo', icon: AlertTriangle },
   ];
 
@@ -138,16 +139,16 @@ const Products = () => {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-green-50 to-gray-50">
       {/* Toast */}
       {toast && (
-        <div className={`fixed bottom-6 right-6 ${
+        <div className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 sm:w-auto z-50 ${
           toast.type === 'success'
             ? 'bg-gradient-to-r from-green-500 to-green-600'
             : 'bg-gradient-to-r from-red-500 to-red-600'
-        } text-white px-6 py-4 rounded-xl shadow-2xl flex items-center space-x-3 z-50`}>
+        } text-white px-5 py-4 rounded-xl shadow-2xl flex items-center space-x-3`}>
           {toast.type === 'success'
-            ? <div className="p-2 bg-white/20 rounded-lg"><CheckCircle size={24} /></div>
-            : <div className="p-2 bg-white/20 rounded-lg"><AlertTriangle size={24} /></div>}
+            ? <div className="p-1.5 bg-white/20 rounded-lg"><CheckCircle size={22} /></div>
+            : <div className="p-1.5 bg-white/20 rounded-lg"><AlertTriangle size={22} /></div>}
           <span className="font-medium flex-1">{toast.message}</span>
-          <button onClick={() => setToast(null)} className="p-1 hover:bg-white/20 rounded-lg"><X size={20} /></button>
+          <button onClick={() => setToast(null)} className="p-1 hover:bg-white/20 rounded-lg"><X size={18} /></button>
         </div>
       )}
 
@@ -159,13 +160,13 @@ const Products = () => {
               <div className="p-2 bg-gradient-to-br from-green-500 to-green-600 rounded-lg shadow-lg">
                 <Package className="text-white" size={24} />
               </div>
-              <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">Productos</h1>
+              <h1 className="text-2xl sm:text-4xl font-bold text-gray-900">Productos</h1>
             </div>
-            <p className="text-gray-600 ml-14">Gestión de inventario • {processedProducts.length} productos</p>
+            <p className="text-gray-600 ml-14 text-sm sm:text-base">Gestión de inventario • {processedProducts.length} productos</p>
           </div>
           <button
             onClick={() => { setEditingProduct(null); setShowModal(true); }}
-            className="flex items-center justify-center space-x-2 px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-xl font-medium transition-all transform hover:scale-105 shadow-lg"
+            className="flex items-center justify-center space-x-2 px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-xl font-medium transition-all shadow-lg"
           >
             <Plus size={20} /><span>Nuevo Producto</span>
           </button>
@@ -188,12 +189,12 @@ const Products = () => {
           <div className="flex space-x-2 min-w-max">
             {filterButtons.map(({ id, label, icon: Icon }) => (
               <button key={id} onClick={() => setFilter(id)}
-                className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl font-medium transition-all ${
+                className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl font-medium text-sm transition-all ${
                   filter === id
                     ? 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg'
                     : 'bg-white text-gray-700 hover:bg-gray-50 border-2 border-gray-200'
                 }`}>
-                <Icon size={18} /><span>{label}</span>
+                <Icon size={16} /><span>{label}</span>
               </button>
             ))}
           </div>
@@ -250,8 +251,8 @@ const Products = () => {
                                   <Package size={20} className={product.active ? 'text-green-600' : 'text-gray-400'} />
                                 </div>
                                 <div>
-                                  <div className="text-sm font-semibold text-gray-900">{product.name}</div>
-                                  {product.product_line && <div className="text-xs text-gray-500">{product.product_line}</div>}
+                                  <p className="text-sm font-semibold text-gray-900">{product.name}</p>
+                                  {product.product_line && <p className="text-xs text-gray-500">{product.product_line}</p>}
                                 </div>
                               </div>
                             </td>
@@ -281,7 +282,9 @@ const Products = () => {
                                 <button onClick={() => { setEditingProduct(product); setShowModal(true); }} className="inline-flex items-center px-3 py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg transition-colors" title="Editar"><Edit size={16} /></button>
                                 <button onClick={() => handleToggleActive(product)}
                                   className={`inline-flex items-center px-3 py-2 rounded-lg transition-colors ${product.active ? 'bg-red-100 hover:bg-red-200 text-red-700' : 'bg-green-100 hover:bg-green-200 text-green-700'}`}
-                                  title={product.active ? 'Desactivar' : 'Activar'}><Power size={16} /></button>
+                                  title={product.active ? 'Desactivar' : 'Activar'}>
+                                  <Power size={16} />
+                                </button>
                               </div>
                             </td>
                           </tr>
@@ -346,8 +349,8 @@ const Products = () => {
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="mt-6 flex items-center justify-between bg-white rounded-xl shadow-lg px-6 py-4">
-                <div className="text-sm text-gray-600">
+              <div className="mt-6 flex flex-col sm:flex-row items-center justify-between bg-white rounded-xl shadow-lg px-6 py-4 gap-3">
+                <div className="text-sm text-gray-600 hidden sm:block">
                   Mostrando <span className="font-semibold">{startIndex + 1}</span> a{' '}
                   <span className="font-semibold">{Math.min(endIndex, processedProducts.length)}</span> de{' '}
                   <span className="font-semibold">{processedProducts.length}</span> productos
@@ -426,6 +429,7 @@ const ProductModal = ({ product, onClose, onSuccess }) => {
       else         await inventoryService.createProduct(formData);
       onSuccess();
     } catch (err) {
+      logger.error('Error saving product:', err);
       setError(err.response?.data?.error || 'Error al guardar');
     } finally {
       setLoading(false);
@@ -449,14 +453,22 @@ const ProductModal = ({ product, onClose, onSuccess }) => {
   );
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onClick={onClose}>
-      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
-        <div className="bg-gradient-to-r from-green-500 to-green-600 p-6 text-white flex justify-between items-center">
+    <div
+      className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
+      style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
+      onClick={onClose}
+    >
+      <div
+        className="bg-white w-full sm:max-w-3xl rounded-t-2xl sm:rounded-2xl max-h-[93vh] overflow-hidden shadow-2xl flex flex-col"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex justify-center pt-3 sm:hidden flex-shrink-0"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
+        <div className="bg-gradient-to-r from-green-500 to-green-600 p-6 text-white flex justify-between items-center flex-shrink-0">
           <h2 className="text-2xl font-bold">{product ? 'Editar' : 'Nuevo'} Producto</h2>
           <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition-colors"><X size={24} /></button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto max-h-[calc(90vh-180px)]">
+        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1">
           {error && (
             <div className="mb-4 p-4 bg-red-50 border-2 border-red-200 rounded-xl text-sm text-red-800 flex items-center space-x-2">
               <AlertTriangle size={18} /><span>{error}</span>
@@ -541,6 +553,7 @@ const StockAdjustmentModal = ({ product, onClose, onSuccess, showToast }) => {
       else if (action === 'set')      await stockService.setStock(product.id, qty, reason);
       onSuccess();
     } catch (err) {
+      logger.error('Error adjusting stock:', err);
       showToast(err.response?.data?.error?.message || 'Error al ajustar stock', 'error');
     } finally {
       setLoading(false);
@@ -548,20 +561,27 @@ const StockAdjustmentModal = ({ product, onClose, onSuccess, showToast }) => {
   };
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onClick={onClose}>
-      <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
-        <div className="bg-gradient-to-r from-purple-500 to-purple-600 p-6 text-white">
+    <div
+      className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
+      style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
+      onClick={onClose}
+    >
+      <div
+        className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[93vh]"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex justify-center pt-3 sm:hidden flex-shrink-0"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
+        <div className="bg-gradient-to-r from-purple-500 to-purple-600 p-6 text-white flex-shrink-0">
           <div className="flex justify-between items-start">
             <div>
               <h2 className="text-2xl font-bold mb-1">Ajustar Stock</h2>
-              <p className="text-purple-100 text-sm">{product.name}</p>
+              <p className="text-purple-100 text-sm truncate">{product.name}</p>
             </div>
             <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg"><X size={24} /></button>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6">
-          {/* Stock actual */}
+        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1">
           <div className="mb-6 p-5 bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border-2 border-purple-200 text-center">
             <p className="text-sm font-medium text-purple-600 mb-1">Stock Actual</p>
             <p className="text-4xl font-bold text-purple-700">{currentStock}</p>
@@ -569,7 +589,6 @@ const StockAdjustmentModal = ({ product, onClose, onSuccess, showToast }) => {
           </div>
 
           <div className="space-y-5">
-            {/* Acción */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-3">Acción</label>
               <div className="grid grid-cols-3 gap-2">
@@ -579,14 +598,13 @@ const StockAdjustmentModal = ({ product, onClose, onSuccess, showToast }) => {
                   { id: 'set',      label: '📝 Establecer', active: 'bg-blue-500'  },
                 ].map(({ id, label, active }) => (
                   <button key={id} type="button" onClick={() => setAction(id)}
-                    className={`px-4 py-3 rounded-xl font-semibold transition-all ${action === id ? `${active} text-white shadow-lg` : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
+                    className={`px-3 py-3 rounded-xl font-semibold text-sm transition-all ${action === id ? `${active} text-white shadow-lg` : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
                     {label}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Cantidad */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 {action === 'set' ? 'Nuevo Stock *' : 'Cantidad *'}
@@ -596,7 +614,6 @@ const StockAdjustmentModal = ({ product, onClose, onSuccess, showToast }) => {
                 placeholder="0" required min="0" />
             </div>
 
-            {/* Motivo */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">Motivo</label>
               <textarea value={reason} onChange={e => setReason(e.target.value)}
@@ -604,7 +621,6 @@ const StockAdjustmentModal = ({ product, onClose, onSuccess, showToast }) => {
                 rows="3" placeholder="Ej: Recepción de mercadería, Inventario físico..." />
             </div>
 
-            {/* Vista previa */}
             {quantity && (
               <div className="p-4 bg-gradient-to-br from-blue-50 to-purple-50 rounded-xl border-2 border-purple-200">
                 <p className="text-sm font-semibold text-gray-600 mb-2">Vista previa:</p>

@@ -6,6 +6,7 @@ import {
   AlertTriangle, FileText
 } from 'lucide-react';
 import { orderService } from '../../services/api';
+import { logger } from '../../utils/logger';
 import RemitoGenerator from './RemitoGenerator';
 
 const Orders = () => {
@@ -43,7 +44,8 @@ const Orders = () => {
       if (filter !== 'all') params.status = filter;
       const data = await orderService.getOrders(params);
       setOrders(data.orders || []);
-    } catch {
+    } catch (error) {
+      logger.error('Error loading orders:', error);
       showToast('Error al cargar órdenes', 'error');
     } finally {
       setLoading(false);
@@ -55,7 +57,8 @@ const Orders = () => {
       const order = await orderService.getOrder(orderId);
       setSelectedOrder(order);
       setShowModal(true);
-    } catch {
+    } catch (error) {
+      logger.error('Error loading order detail:', error);
       showToast('Error al cargar orden', 'error');
     }
   };
@@ -65,7 +68,8 @@ const Orders = () => {
       const fullOrder = await orderService.getOrder(order.id);
       setOrderForRemito(fullOrder);
       setShowRemitoModal(true);
-    } catch {
+    } catch (error) {
+      logger.error('Error loading order for remito:', error);
       showToast('❌ Error al cargar orden para remito', 'error');
     }
   };
@@ -90,7 +94,8 @@ const Orders = () => {
       setShowApproveModal(false);
       setOrderToProcess(null);
       loadOrders();
-    } catch {
+    } catch (error) {
+      logger.error('Error approving order:', error);
       showToast('❌ Error al aprobar orden', 'error');
     } finally {
       setProcessing(false);
@@ -111,7 +116,8 @@ const Orders = () => {
       setOrderToProcess(null);
       setRejectReason('');
       loadOrders();
-    } catch {
+    } catch (error) {
+      logger.error('Error rejecting order:', error);
       showToast('❌ Error al rechazar orden', 'error');
     } finally {
       setProcessing(false);
@@ -174,9 +180,9 @@ const Orders = () => {
     });
   }
 
-  const totalPages = Math.ceil(processedOrders.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex   = startIndex + itemsPerPage;
+  const totalPages  = Math.ceil(processedOrders.length / itemsPerPage);
+  const startIndex  = (currentPage - 1) * itemsPerPage;
+  const endIndex    = startIndex + itemsPerPage;
   const currentOrders = processedOrders.slice(startIndex, endIndex);
 
   const goToPage = (page) => {
@@ -212,15 +218,15 @@ const Orders = () => {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-gray-50">
       {/* Toast */}
       {toast && (
-        <div className={`fixed bottom-6 right-6 ${
+        <div className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 sm:w-auto z-50 ${
           toast.type === 'success'
             ? 'bg-gradient-to-r from-green-500 to-green-600'
             : 'bg-gradient-to-r from-red-500 to-red-600'
-        } text-white px-6 py-4 rounded-xl shadow-2xl flex items-center space-x-3 z-50`}>
-          {toast.type === 'success' ? <CheckCircle size={24} /> : <XCircle size={24} />}
-          <span className="font-medium">{toast.message}</span>
+        } text-white px-5 py-4 rounded-xl shadow-2xl flex items-center space-x-3`}>
+          {toast.type === 'success' ? <CheckCircle size={22} /> : <XCircle size={22} />}
+          <span className="font-medium flex-1">{toast.message}</span>
           <button onClick={() => setToast(null)} className="ml-2 hover:bg-white/20 p-1 rounded-lg">
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
       )}
@@ -232,16 +238,16 @@ const Orders = () => {
             <div className="p-2 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg">
               <ShoppingCart className="text-white" size={24} />
             </div>
-            <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">Órdenes</h1>
+            <h1 className="text-2xl sm:text-4xl font-bold text-gray-900">Órdenes</h1>
           </div>
-          <p className="text-gray-600 ml-14">
+          <p className="text-gray-600 ml-14 text-sm sm:text-base">
             Gestión y aprobación de pedidos • {processedOrders.length} órdenes
           </p>
         </div>
 
         {/* Search and Date Filters */}
-        <div className="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="relative md:col-span-1">
+        <div className="mb-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="relative sm:col-span-1">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
             <input
               type="text"
@@ -252,7 +258,7 @@ const Orders = () => {
             />
           </div>
           <div className="relative">
-            <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+            <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input
               type="date"
               value={startDate}
@@ -261,7 +267,7 @@ const Orders = () => {
             />
           </div>
           <div className="relative">
-            <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+            <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input
               type="date"
               value={endDate}
@@ -271,20 +277,20 @@ const Orders = () => {
           </div>
         </div>
 
-        {/* Status Filters */}
+        {/* Status Filters — scroll horizontal en mobile */}
         <div className="mb-6 overflow-x-auto pb-2">
           <div className="flex space-x-2 min-w-max">
             {filterButtons.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 onClick={() => setFilter(id)}
-                className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl font-medium transition-all ${
+                className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl font-medium transition-all text-sm ${
                   filter === id
                     ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg'
                     : 'bg-white text-gray-700 hover:bg-gray-50 border-2 border-gray-200'
                 }`}
               >
-                <Icon size={18} /><span>{label}</span>
+                <Icon size={16} /><span>{label}</span>
               </button>
             ))}
           </div>
@@ -416,8 +422,8 @@ const Orders = () => {
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="mt-6 flex items-center justify-between bg-white rounded-xl shadow-lg px-6 py-4">
-                <div className="text-sm text-gray-600">
+              <div className="mt-6 flex flex-col sm:flex-row items-center justify-between bg-white rounded-xl shadow-lg px-6 py-4 gap-3">
+                <div className="text-sm text-gray-600 hidden sm:block">
                   Mostrando <span className="font-semibold">{startIndex + 1}</span> a{' '}
                   <span className="font-semibold">{Math.min(endIndex, processedOrders.length)}</span> de{' '}
                   <span className="font-semibold">{processedOrders.length}</span> órdenes
@@ -457,8 +463,9 @@ const Orders = () => {
 
         {/* Modal Aprobación */}
         {showApproveModal && orderToProcess && (
-          <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
-            <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl">
+          <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
+            <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl">
+              <div className="flex justify-center pt-3 sm:hidden"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
               <div className="p-6 text-center">
                 <div className="flex justify-center mb-4">
                   <div className="p-4 bg-green-100 rounded-full"><CheckCircle className="text-green-600" size={48} /></div>
@@ -488,27 +495,25 @@ const Orders = () => {
         {/* Modal Rechazo */}
         {showRejectModal && orderToProcess && (
           <div
-            className="fixed inset-0 flex items-center justify-center p-4 z-50"
+            className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
             style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
             onClick={() => { if (!processing) { setShowRejectModal(false); setOrderToProcess(null); setRejectReason(''); } }}
           >
-            <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl" onClick={e => e.stopPropagation()}>
+              <div className="flex justify-center pt-3 sm:hidden"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
               <div className="p-6">
                 <div className="flex justify-center mb-4">
                   <div className="p-4 bg-red-100 rounded-full"><AlertTriangle className="text-red-600" size={48} /></div>
                 </div>
                 <h3 className="text-2xl font-bold text-gray-900 mb-3 text-center">Rechazar Orden</h3>
-                <div className="mb-4 p-5 bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl border-2 border-gray-200 text-sm space-y-2">
+                <div className="mb-4 p-4 bg-gray-50 rounded-xl text-sm space-y-2">
                   <p><span className="font-semibold text-gray-700">Orden:</span> <span className="font-mono text-blue-600">{orderToProcess.order_number}</span></p>
                   <p><span className="font-semibold text-gray-700">Cliente:</span> {orderToProcess.customer_name}</p>
-                  <p><span className="font-semibold text-gray-700">Total:</span> <span className="text-lg font-bold text-red-600">${parseFloat(orderToProcess.total).toLocaleString('es-AR')}</span></p>
+                  <p><span className="font-semibold text-gray-700">Total:</span> <span className="font-bold text-red-600">${parseFloat(orderToProcess.total).toLocaleString('es-AR')}</span></p>
                 </div>
                 <div className="mb-4 p-4 bg-yellow-50 border-2 border-yellow-200 rounded-xl flex items-start space-x-3">
-                  <AlertTriangle className="text-yellow-600 flex-shrink-0 mt-0.5" size={20} />
-                  <div>
-                    <p className="text-xs font-semibold text-yellow-800 mb-1">Importante</p>
-                    <p className="text-xs text-yellow-700">El stock reservado será liberado automáticamente.</p>
-                  </div>
+                  <AlertTriangle className="text-yellow-600 flex-shrink-0 mt-0.5" size={18} />
+                  <p className="text-xs text-yellow-700">El stock reservado será liberado automáticamente.</p>
                 </div>
                 <div className="mb-6">
                   <label className="block text-sm font-semibold text-gray-700 mb-2">Motivo del rechazo *</label>
@@ -557,18 +562,19 @@ const Orders = () => {
 
 const OrderDetailModal = ({ order, onClose }) => (
   <div
-    className="fixed inset-0 flex items-center justify-center p-4 z-50"
+    className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
     style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
     onClick={onClose}
   >
     <div
-      className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden shadow-2xl"
+      className="bg-white w-full sm:max-w-4xl rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-hidden shadow-2xl"
       onClick={e => e.stopPropagation()}
     >
+      <div className="flex justify-center pt-3 sm:hidden"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
       <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6 text-white">
         <div className="flex justify-between items-start">
           <div>
-            <h2 className="text-3xl font-bold mb-2">{order.order_number}</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold mb-1">{order.order_number}</h2>
             <p className="text-blue-100 text-sm">
               {new Date(order.created_at).toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
             </p>
@@ -579,22 +585,20 @@ const OrderDetailModal = ({ order, onClose }) => (
 
       <div className="overflow-y-auto max-h-[calc(90vh-180px)] p-6">
         {/* Cliente */}
-        <div className="mb-6 p-6 bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl border-2 border-blue-100">
+        <div className="mb-6 p-5 bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl border-2 border-blue-100">
           <div className="flex items-start space-x-4">
-            <div className="flex-shrink-0 p-3 bg-blue-500 rounded-xl shadow-lg"><User className="text-white" size={24} /></div>
-            <div className="flex-1">
-              <h3 className="font-bold text-lg text-gray-900 mb-3">Información del Cliente</h3>
-              <div className="space-y-2">
-                <p className="font-semibold text-gray-900">{order.customer_name}</p>
-                <p className="text-sm text-gray-600">{order.customer_email}</p>
-                {order.customer_phone && <p className="text-sm text-gray-600">{order.customer_phone}</p>}
-                {order.seller_email && (
-                  <div className="pt-2 border-t border-blue-200">
-                    <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Vendedor</p>
-                    <p className="text-sm text-gray-700">{order.seller_email}</p>
-                  </div>
-                )}
-              </div>
+            <div className="flex-shrink-0 p-3 bg-blue-500 rounded-xl shadow-lg"><User className="text-white" size={22} /></div>
+            <div>
+              <h3 className="font-bold text-lg text-gray-900 mb-2">Información del Cliente</h3>
+              <p className="font-semibold text-gray-900">{order.customer_name}</p>
+              <p className="text-sm text-gray-600">{order.customer_email}</p>
+              {order.customer_phone && <p className="text-sm text-gray-600">{order.customer_phone}</p>}
+              {order.seller_email && (
+                <div className="pt-2 border-t border-blue-200 mt-2">
+                  <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Vendedor</p>
+                  <p className="text-sm text-gray-700">{order.seller_email}</p>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -610,7 +614,7 @@ const OrderDetailModal = ({ order, onClose }) => (
               <div key={item.id || index} className="p-5 bg-white border-2 border-gray-200 rounded-xl hover:border-blue-300 transition-colors">
                 <div className="flex justify-between items-start">
                   <div className="flex-1">
-                    <p className="font-semibold text-gray-900 text-lg mb-1">{item.product_name}</p>
+                    <p className="font-semibold text-gray-900 text-base mb-1">{item.product_name}</p>
                     <p className="text-sm text-gray-500 font-mono">SKU: {item.sku}</p>
                   </div>
                   <div className="text-right ml-4">

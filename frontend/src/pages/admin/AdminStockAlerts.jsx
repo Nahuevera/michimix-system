@@ -5,6 +5,7 @@ import {
   ChevronDown, ChevronUp, ChevronRight
 } from 'lucide-react';
 import { inventoryService } from '../../services/api';
+import { logger } from '../../utils/logger';
 
 const AdminStockReports = () => {
   const [reports, setReports] = useState([]);
@@ -36,6 +37,7 @@ const AdminStockReports = () => {
       setReports(reportsData.reports || []);
       setStats(statsData);
     } catch (error) {
+      logger.error('Error loading stock reports:', error);
       showToast('Error al cargar reportes', 'error');
     } finally {
       setLoading(false);
@@ -56,7 +58,8 @@ const AdminStockReports = () => {
       setShowReviewModal(false);
       setSelectedReport(null);
       loadData();
-    } catch {
+    } catch (error) {
+      logger.error('Error updating stock report:', error);
       showToast('Error al actualizar reporte', 'error');
     }
   };
@@ -130,14 +133,14 @@ const AdminStockReports = () => {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4">
 
-        {/* ── STATS — scroll horizontal en mobile ── */}
+        {/* ── STATS ── */}
         {stats && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
-              { label: 'Pendientes',    value: stats.pending_count,      color: 'yellow', icon: Clock         },
-              { label: 'Leídos',        value: stats.read_count,         color: 'blue',   icon: CheckCircle   },
-              { label: 'Resueltos',     value: stats.resolved_count,     color: 'green',  icon: CheckCircle   },
-              { label: 'Alta Prioridad',value: stats.high_priority_count,color: 'red',    icon: AlertTriangle },
+              { label: 'Pendientes',    value: stats.pending_count,       color: 'yellow', icon: Clock         },
+              { label: 'Leídos',        value: stats.read_count,          color: 'blue',   icon: CheckCircle   },
+              { label: 'Resueltos',     value: stats.resolved_count,      color: 'green',  icon: CheckCircle   },
+              { label: 'Alta Prioridad',value: stats.high_priority_count, color: 'red',    icon: AlertTriangle },
             ].map(({ label, value, color, icon: Icon }) => (
               <div key={label} className={`bg-white rounded-xl p-4 shadow-sm border border-${color}-100`}>
                 <p className={`text-xs font-semibold text-${color}-600 mb-1`}>{label}</p>
@@ -152,7 +155,6 @@ const AdminStockReports = () => {
 
         {/* ── BÚSQUEDA + FILTROS ── */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 space-y-3">
-          {/* Search */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input
@@ -164,7 +166,6 @@ const AdminStockReports = () => {
             />
           </div>
 
-          {/* Toggle filtros en mobile */}
           <button
             onClick={() => setShowFilters(v => !v)}
             className="w-full sm:hidden flex items-center justify-between px-4 py-2.5 bg-gray-50 rounded-xl border border-gray-200 text-sm font-medium text-gray-700"
@@ -181,7 +182,6 @@ const AdminStockReports = () => {
             {showFilters ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
 
-          {/* Filtros — siempre visibles en sm+, colapsables en mobile */}
           <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${showFilters ? 'block' : 'hidden sm:grid'}`}>
             <select
               value={filterStatus}
@@ -217,16 +217,14 @@ const AdminStockReports = () => {
         ) : (
           <div className="space-y-3">
             {filteredReports.map((report) => {
-              const priority  = getPriorityConfig(report.priority);
-              const status    = getStatusConfig(report.status);
+              const priority   = getPriorityConfig(report.priority);
+              const status     = getStatusConfig(report.status);
               const StatusIcon = status.icon;
               const isExpanded = expandedReport === report.id;
 
               return (
                 <div key={report.id} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                  {/* Card header — siempre visible */}
                   <div className="p-4">
-                    {/* Fila superior: nombre + badges */}
                     <div className="flex items-start justify-between gap-2 mb-3">
                       <div className="flex-1 min-w-0">
                         <h3 className="font-bold text-gray-900 text-sm sm:text-base truncate">
@@ -242,7 +240,6 @@ const AdminStockReports = () => {
                       </button>
                     </div>
 
-                    {/* Badges */}
                     <div className="flex flex-wrap gap-2 mb-3">
                       <span className={`flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-bold ${status.bg} ${status.text}`}>
                         <StatusIcon size={11} />
@@ -254,7 +251,6 @@ const AdminStockReports = () => {
                       </span>
                     </div>
 
-                    {/* Métricas clave — grid 2 cols en mobile, 4 en desktop */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div className="p-2.5 bg-red-50 rounded-lg text-center">
                         <p className="text-[10px] text-gray-500 mb-0.5">Stock actual</p>
@@ -277,7 +273,6 @@ const AdminStockReports = () => {
                     </div>
                   </div>
 
-                  {/* Detalle expandido */}
                   {isExpanded && (
                     <div className="px-4 pb-4 border-t border-gray-100 pt-3 space-y-3">
                       <div className="flex items-center justify-between text-xs text-gray-500">
@@ -301,7 +296,6 @@ const AdminStockReports = () => {
                     </div>
                   )}
 
-                  {/* Footer acciones */}
                   <div className="px-4 pb-4 flex flex-wrap gap-2">
                     {report.status === 'PENDIENTE' && (
                       <button
@@ -352,12 +346,10 @@ const AdminStockReports = () => {
             className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[90vh] overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Handle mobile */}
             <div className="flex justify-center pt-3 sm:hidden">
               <div className="w-10 h-1 bg-gray-300 rounded-full" />
             </div>
 
-            {/* Header */}
             <div className="p-5 border-b bg-gradient-to-r from-green-500 to-blue-600 text-white flex-shrink-0">
               <div className="flex items-start justify-between">
                 <div>
@@ -373,9 +365,7 @@ const AdminStockReports = () => {
               </div>
             </div>
 
-            {/* Body */}
             <div className="overflow-y-auto flex-1 p-5 space-y-4">
-              {/* Info resumida */}
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="p-3 bg-red-50 rounded-xl">
                   <p className="text-xs text-gray-500 mb-1">Stock Actual</p>
@@ -433,7 +423,6 @@ const AdminStockReports = () => {
               </div>
             </div>
 
-            {/* Footer */}
             <div className="p-4 border-t flex gap-3 flex-shrink-0">
               <button
                 onClick={() => setShowReviewModal(false)}
