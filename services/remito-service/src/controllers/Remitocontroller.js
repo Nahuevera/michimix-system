@@ -2,12 +2,37 @@ const RemitoGenerator = require('../services/remitoGenerator');
 const orderClient = require('../clients/orderClient');
 const { handleError } = require('@michimix/middlewares');
 
+// ─── Helper de fecha en zona horaria Argentina ───────────────────────────────
+function fechaArgentina(date = new Date()) {
+  return date.toLocaleDateString('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+function fechaArgentinaLarga(date = new Date()) {
+  return date.toLocaleDateString('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
 const VALID_REMITO_STATUSES = ['APROBADO', 'PRODUCCION', 'LISTA', 'ENVIADO', 'ENTREGADO'];
 
 class RemitoController {
+  constructor() {
+    this.generatePDF     = this.generatePDF.bind(this);
+    this.previewRemito   = this.previewRemito.bind(this);
+  }
+
   async generatePDF(req, res) {
     try {
       const { order_id, remito_data } = req.body;
+      const authToken = req.headers.authorization;
 
       if (!order_id) {
         return res.status(400).json({
@@ -16,11 +41,7 @@ class RemitoController {
         });
       }
 
-      // Pasar req completo para que orderClient use los headers x-user-* del gateway
-      const orderResponse = await orderClient.getOrder(order_id, req.headers.authorization, req);
-
-      // El order-service puede devolver { data: {...} } o el objeto directo
-      const orderData = orderResponse?.data || orderResponse;
+      const orderData = await orderClient.getOrder(order_id, authToken, req);
 
       if (!orderData) {
         return res.status(404).json({
@@ -39,25 +60,25 @@ class RemitoController {
         });
       }
 
-      const remitoNumber    = remito_data?.numeroRemito || await this.generateRemitoNumber(orderData.id);
+      const remitoNumber   = remito_data?.numeroRemito || await this.generateRemitoNumber(orderData.id, orderData.order_number);
       const finalRemitoData = {
         numeroRemito:  remitoNumber,
-        fecha:         remito_data?.fecha || new Date().toLocaleDateString('es-AR'),
+        fecha:         remito_data?.fecha || fechaArgentina(),
         observaciones: remito_data?.observaciones || '',
         bultos:        remito_data?.bultos || '',
-        totalKilos:    remito_data?.totalKilos || '',
       };
 
       const generator = new RemitoGenerator();
       const pdfBuffer  = await generator.generate(orderData, finalRemitoData);
-      const filename   = `REMITO_${finalRemitoData.numeroRemito}_${orderData.order_number}.pdf`;
+      const filename   = `Remito_${orderData.order_number}_${fechaArgentina().replace(/\//g, '-')}.pdf`;
 
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
       res.setHeader('Content-Length', pdfBuffer.length);
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
       res.send(pdfBuffer);
-
     } catch (error) {
+      // Caso especial: el order-service devolvió 404 vía axios
       if (error.response?.status === 404) {
         return res.status(404).json({
           success: false,
@@ -71,9 +92,9 @@ class RemitoController {
   async previewRemito(req, res) {
     try {
       const { order_id } = req.params;
+      const authToken    = req.headers.authorization;
 
-      const orderResponse = await orderClient.getOrder(order_id, req.headers.authorization, req);
-      const orderData = orderResponse?.data || orderResponse;
+      const orderData = await orderClient.getOrder(order_id, authToken, req);
 
       if (!orderData) {
         return res.status(404).json({
@@ -82,13 +103,13 @@ class RemitoController {
         });
       }
 
-      const remitoNumber = await this.generateRemitoNumber(orderData.id);
+      const remitoNumber = await this.generateRemitoNumber(orderData.id, orderData.order_number);
 
       res.json({
         success: true,
         data: {
           numeroRemito: remitoNumber,
-          fecha: new Date().toLocaleDateString('es-AR'),
+          fecha: fechaArgentina(),
           order: {
             order_number:     orderData.order_number,
             customer_name:    orderData.customer_name,
@@ -108,20 +129,27 @@ class RemitoController {
     }
   }
 
-  async generateRemitoNumber(orderId) {
-    const timestamp = Date.now().toString().slice(-8);
-    return `005-A${timestamp}`;
+  // Número de remito: R-{order_number}-{DD}{MM}{YYYY}
+  // Ejemplo: R-ORD-2602-0044-22022026
+  async generateRemitoNumber(orderId, orderNumber) {
+    const now = new Date();
+    const dd   = now.toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit' }).replace('/', '');
+    const mm   = now.toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', month: '2-digit' }).replace('/', '');
+    const yyyy = now.getFullYear();
+    const base = orderNumber ? orderNumber.replace('ORD-', '') : orderId.slice(-6).toUpperCase();
+    return `R-${base}-${dd}${mm}${yyyy}`;
   }
 
   calculateTotalKilos(items) {
-    if (!items?.length) return '0';
-    return items.reduce((sum, item) =>
-      sum + (parseFloat(item.weight_kg || 0) * parseInt(item.quantity || 0)), 0
-    ).toFixed(2);
+    if (!items || items.length === 0) return '0';
+    const total = items.reduce((sum, item) => {
+      return sum + (parseFloat(item.weight_kg || 0) * parseInt(item.quantity || 0));
+    }, 0);
+    return total.toFixed(2);
   }
 
   estimateBultos(items) {
-    if (!items?.length) return '0';
+    if (!items || items.length === 0) return '0';
     return items.reduce((sum, item) => sum + parseInt(item.quantity || 0), 0).toString();
   }
 }

@@ -229,23 +229,39 @@ export const factoryService = {
 // REMITOS — /api/remitos/* → con pathRewrite → /api/*
 // remito-service tiene /api/remito/*
 // ============================================================
+// Reemplaza el bloque remitoService en src/services/api.js
+// El controller no se toca — el nombre se construye en el cliente
+
 export const remitoService = {
-  generatePDF: async (orderId, remitoData = {}) => {
+  generatePDF: async (orderId, remitoData = {}, orderNumber = '') => {
     const response = await api.post(
-      'api/remito/generate-pdf',
+      '/api/remito/generate-pdf',
       { order_id: orderId, remito_data: remitoData },
       { responseType: 'blob' }
     );
-    const url  = window.URL.createObjectURL(new Blob([response.data]));
+
+    // Fecha Argentina para el nombre del archivo
+    const fechaHoy = new Date().toLocaleDateString('es-AR', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      day: '2-digit', month: '2-digit', year: 'numeric'
+    }).replace(/\//g, '-');
+
+    // Intentar leer del header, si no → construir con datos de la orden
+    const disposition = response.headers['content-disposition'] || '';
+    const match = disposition.match(/filename[^;=\n]*=\s*["']?([^"';\n]+)["']?/i);
+    const filename = match?.[1]?.trim()
+      || (orderNumber ? `Remito_${orderNumber}_${fechaHoy}.pdf` : `Remito_${fechaHoy}.pdf`);
+
+    const url  = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
     const link = document.createElement('a');
     link.href  = url;
-    const match = response.headers['content-disposition']?.match(/filename="?([^"]+)"?/);
-    link.setAttribute('download', match?.[1] || 'remito.pdf');
+    link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
     link.parentNode.removeChild(link);
     window.URL.revokeObjectURL(url);
-    return { success: true };
+
+    return { success: true, filename };
   },
 
   getPreview: (orderId) =>
