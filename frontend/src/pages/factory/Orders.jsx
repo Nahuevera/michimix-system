@@ -2,8 +2,27 @@ import { useState, useEffect } from 'react';
 import {
   ClipboardList, Search, Calendar, Package, Filter, Download,
   ChevronDown, ChevronRight, Clock, Play, CheckCircle, User, X,
-  ChevronLeft, ChevronsLeft, ChevronsRight
+  ChevronLeft, ChevronsLeft, ChevronsRight,
+  Banknote, CreditCard, Building2
 } from 'lucide-react';
+
+// ─── Medios de pago ───────────────────────────────────────────────────────────
+const PAYMENT_CFG = {
+  EFECTIVO:      { label: 'Efectivo',      icon: Banknote,   bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
+  CHEQUE:        { label: 'Cheque',        icon: CreditCard, bg: 'bg-violet-50',  text: 'text-violet-700',  border: 'border-violet-200'  },
+  TRANSFERENCIA: { label: 'Transferencia', icon: Building2,  bg: 'bg-blue-50',    text: 'text-blue-700',    border: 'border-blue-200'    },
+};
+
+const PaymentBadge = ({ method }) => {
+  const cfg = PAYMENT_CFG[method];
+  if (!cfg) return null;
+  const Icon = cfg.icon;
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${cfg.bg} ${cfg.text} ${cfg.border}`}>
+      <Icon size={11} />{cfg.label}
+    </span>
+  );
+};
 import { factoryService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import * as XLSX from 'xlsx';
@@ -83,6 +102,7 @@ const FactoryOrders = () => {
     const ordersData = filteredOrders.map(o => ({
       'N° Orden': o.order_number, 'Cliente': o.customer_name, 'Email': o.customer_email || '-',
       'Productos': o.item_count || 0, 'Estado': o.status,
+      'Pago': PAYMENT_CFG[o.payment_method]?.label || o.payment_method || '-',
       'Creada':     new Date(o.created_at).toLocaleDateString('es-AR'),
       'Iniciada':   o.started_at   ? new Date(o.started_at).toLocaleDateString('es-AR')   : '-',
       'Completada': o.completed_at ? new Date(o.completed_at).toLocaleDateString('es-AR') : '-',
@@ -304,6 +324,7 @@ const FactoryOrders = () => {
                     <SortableCol col="order_number"  label="Orden"   />
                     <SortableCol col="customer_name" label="Cliente" />
                     <th className="px-5 py-3.5 text-left text-xs font-bold text-gray-600 uppercase">Prods.</th>
+                    <th className="px-5 py-3.5 text-left text-xs font-bold text-gray-600 uppercase hidden md:table-cell">Pago</th>
                     <th className="px-5 py-3.5 text-left text-xs font-bold text-gray-600 uppercase">Estado</th>
                     <SortableCol col="created_at"    label="Creada"  />
                     <SortableCol col="started_at"    label="Iniciada" />
@@ -336,6 +357,9 @@ const FactoryOrders = () => {
                               <Package size={11} />{order.item_count || 0}
                             </span>
                           </td>
+                          <td className="px-5 py-3.5 hidden md:table-cell">
+                            <PaymentBadge method={order.payment_method} />
+                          </td>
                           <td className="px-5 py-3.5">
                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${sc.bg} ${sc.text}`}>
                               <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${sc.dot}`} />
@@ -359,8 +383,11 @@ const FactoryOrders = () => {
                         {/* Expanded row — timeline */}
                         {isExp && (
                           <tr key={`${order.id}-exp`} className="bg-violet-50/20">
-                            <td colSpan={8} className="px-8 py-4">
-                              <p className="text-[10px] font-bold text-gray-400 uppercase mb-2">Timeline</p>
+                            <td colSpan={9} className="px-8 py-4">
+                              <div className="flex items-center justify-between mb-2">
+                                <p className="text-[10px] font-bold text-gray-400 uppercase">Timeline</p>
+                                <div className="md:hidden"><PaymentBadge method={order.payment_method} /></div>
+                              </div>
                               {renderTimeline(order)}
                             </td>
                           </tr>
@@ -397,7 +424,6 @@ const FactoryOrders = () => {
                     return <span key={p} className="text-gray-400 text-xs">…</span>;
                   return null;
                 }).filter(Boolean).reduce((acc, el, idx, arr) => {
-                  // Simple dedup of consecutive ellipsis
                   if (el?.props?.children === '…' && acc[acc.length-1]?.props?.children === '…') return acc;
                   return [...acc, el];
                 }, [])}
@@ -428,6 +454,24 @@ const FactoryOrders = () => {
             </div>
 
             <div className="overflow-y-auto flex-1 p-5 sm:p-6 space-y-5">
+              {/* Medio de pago */}
+              {selectedOrder.payment_method && (() => {
+                const cfg = PAYMENT_CFG[selectedOrder.payment_method];
+                if (!cfg) return null;
+                const PmIcon = cfg.icon;
+                return (
+                  <div className={`p-4 rounded-xl border-2 flex items-center gap-4 ${cfg.bg} ${cfg.border}`}>
+                    <div className="p-2.5 rounded-xl bg-white/60 flex-shrink-0">
+                      <PmIcon size={20} className={cfg.text} />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold text-gray-400 uppercase mb-0.5">Medio de Pago</p>
+                      <p className={`font-bold ${cfg.text}`}>{cfg.label}</p>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Timeline */}
               <div>
                 <p className="text-[10px] font-bold text-gray-400 uppercase mb-2">Timeline de Producción</p>

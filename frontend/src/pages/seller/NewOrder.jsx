@@ -3,11 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import {
   ShoppingCart, Plus, Trash2, Search, User, Package, DollarSign,
   FileText, ArrowLeft, Check, AlertCircle, Minus, X, Mail, Phone,
-  MapPin, UserPlus, CheckCircle
+  MapPin, UserPlus, CheckCircle, Banknote, CreditCard, Building2
 } from 'lucide-react';
 import { orderService, inventoryService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
+
+// ─── Constante de medios de pago ─────────────────────────────────────────────
+const PAYMENT_METHODS = [
+  { value: 'EFECTIVO',      label: 'Efectivo',      icon: Banknote,  color: 'from-emerald-500 to-emerald-600', light: 'bg-emerald-50 border-emerald-300 text-emerald-700' },
+  { value: 'CHEQUE',        label: 'Cheque',         icon: CreditCard, color: 'from-violet-500 to-violet-600',  light: 'bg-violet-50 border-violet-300 text-violet-700'   },
+  { value: 'TRANSFERENCIA', label: 'Transferencia',  icon: Building2,  color: 'from-blue-500 to-blue-600',      light: 'bg-blue-50 border-blue-300 text-blue-700'         },
+];
 
 const NewOrder = () => {
   const navigate = useNavigate();
@@ -16,9 +23,9 @@ const NewOrder = () => {
   const [products, setProducts]   = useState([]);
   const [searchCustomer, setSearchCustomer] = useState('');
   const [searchProduct, setSearchProduct]   = useState('');
-  const [showCustomerModal, setShowCustomerModal]           = useState(false);
-  const [showProductModal, setShowProductModal]             = useState(false);
-  const [showConfirmModal, setShowConfirmModal]             = useState(false);
+  const [showCustomerModal, setShowCustomerModal]             = useState(false);
+  const [showProductModal, setShowProductModal]               = useState(false);
+  const [showConfirmModal, setShowConfirmModal]               = useState(false);
   const [showCreateCustomerModal, setShowCreateCustomerModal] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -28,8 +35,15 @@ const NewOrder = () => {
   const [customerErrors, setCustomerErrors] = useState({});
 
   const [orderData, setOrderData] = useState({
-    customer: null, items: [], notes: '', shipping_address: '', customer_type: 'TIENDA',
-    include_tax: false, apply_discount: false, discount_percentage: 0
+    customer:           null,
+    items:              [],
+    notes:              '',
+    shipping_address:   '',
+    customer_type:      'TIENDA',
+    include_tax:        false,
+    apply_discount:     false,
+    discount_percentage: 0,
+    payment_method:     'EFECTIVO',   // ✅ NUEVO — requerido
   });
 
   const [validation, setValidation] = useState({ hasCustomer: false, hasItems: false, isValid: false });
@@ -86,7 +100,7 @@ const NewOrder = () => {
     if (!validateCustomerForm()) return;
     try {
       setLoading(true);
-      const response   = await orderService.createCustomer(newCustomerData);
+      const response    = await orderService.createCustomer(newCustomerData);
       const newCustomer = response.customer || response;
       setOrderData({ ...orderData, customer: newCustomer, shipping_address: newCustomer.address || '' });
       await loadCustomers();
@@ -135,12 +149,12 @@ const NewOrder = () => {
   const handleRemoveItem = (id) =>
     setOrderData({ ...orderData, items: orderData.items.filter(i => i.product_id !== id) });
 
-  const calcSubtotal = () => orderData.items.reduce((s, i) => s + i.quantity * i.unit_price, 0);
-  const calcDiscount = () => (!orderData.apply_discount || orderData.discount_percentage <= 0) ? 0 : calcSubtotal() * (orderData.discount_percentage / 100);
+  const calcSubtotal      = () => orderData.items.reduce((s, i) => s + i.quantity * i.unit_price, 0);
+  const calcDiscount      = () => (!orderData.apply_discount || orderData.discount_percentage <= 0) ? 0 : calcSubtotal() * (orderData.discount_percentage / 100);
   const calcAfterDiscount = () => calcSubtotal() - calcDiscount();
-  const calcTax   = () => orderData.include_tax ? calcAfterDiscount() * 0.21 : 0;
-  const calcTotal = () => calcAfterDiscount() + calcTax();
-  const fmtAR     = (n) => n.toLocaleString('es-AR', { minimumFractionDigits: 2 });
+  const calcTax           = () => orderData.include_tax ? calcAfterDiscount() * 0.21 : 0;
+  const calcTotal         = () => calcAfterDiscount() + calcTax();
+  const fmtAR             = (n) => n.toLocaleString('es-AR', { minimumFractionDigits: 2 });
 
   const handleSubmit = () => { if (validation.isValid) setShowConfirmModal(true); };
 
@@ -149,13 +163,18 @@ const NewOrder = () => {
       setLoading(true);
       setShowConfirmModal(false);
       await orderService.createOrder({
-        customer_id: orderData.customer.id,
-        items: orderData.items.map(i => ({ product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price })),
-        notes: orderData.notes,
-        shipping_address: orderData.shipping_address || orderData.customer.address,
-        subtotal: calcSubtotal(), discount: calcDiscount(), tax: calcTax(), total: calcTotal(),
-        include_tax: orderData.include_tax, apply_discount: orderData.apply_discount,
-        discount_percentage: orderData.discount_percentage
+        customer_id:        orderData.customer.id,
+        items:              orderData.items.map(i => ({ product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price })),
+        notes:              orderData.notes,
+        shipping_address:   orderData.shipping_address || orderData.customer.address,
+        subtotal:           calcSubtotal(),
+        discount:           calcDiscount(),
+        tax:                calcTax(),
+        total:              calcTotal(),
+        include_tax:        orderData.include_tax,
+        apply_discount:     orderData.apply_discount,
+        discount_percentage: orderData.discount_percentage,
+        payment_method:     orderData.payment_method,  // ✅ NUEVO
       });
       showToast('Orden creada exitosamente', 'success');
       setTimeout(() => navigate('/seller/orders'), 1000);
@@ -179,6 +198,8 @@ const NewOrder = () => {
       p.sku.toLowerCase().includes(searchProduct.toLowerCase())
     )
   );
+
+  const selectedPayment = PAYMENT_METHODS.find(m => m.value === orderData.payment_method) || PAYMENT_METHODS[0];
 
   /* ─────────────────────────────────────────────────── */
   return (
@@ -208,7 +229,6 @@ const NewOrder = () => {
               <p className="text-xs text-gray-400 hidden sm:block">Complete los datos para crear la orden</p>
             </div>
           </div>
-          {/* Desktop step indicators */}
           <div className="hidden md:flex items-center gap-2 bg-white border border-gray-200 px-4 py-2 rounded-xl shadow-sm text-sm">
             {[
               { ok: validation.hasCustomer, label: 'Cliente'   },
@@ -335,7 +355,6 @@ const NewOrder = () => {
                       </div>
 
                       <div className="flex items-center justify-between gap-3">
-                        {/* Qty control */}
                         <div className="flex items-center gap-2">
                           <button onClick={() => handleUpdateQuantity(item.product_id, item.quantity - 1)} disabled={item.quantity <= 1}
                             className="w-8 h-8 flex items-center justify-center bg-white border-2 border-gray-200 rounded-lg hover:border-blue-400 disabled:opacity-40 transition-colors">
@@ -350,7 +369,6 @@ const NewOrder = () => {
                           </button>
                           <span className="text-xs text-gray-400">/ {item.stock_available}</span>
                         </div>
-                        {/* Subtotal */}
                         <div className="text-right">
                           <p className="text-xs text-gray-400">Subtotal</p>
                           <p className="text-base font-bold text-gray-900">${(item.quantity * item.unit_price).toLocaleString('es-AR')}</p>
@@ -449,6 +467,32 @@ const NewOrder = () => {
                   <span className="text-xs font-bold text-gray-600">${fmtAR(calcTax())}</span>
                 </div>
 
+                {/* ✅ NUEVO: Medio de pago */}
+                <div className="pt-1">
+                  <label className="block text-xs font-bold text-gray-500 uppercase mb-2">Medio de Pago</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {PAYMENT_METHODS.map(method => {
+                      const Icon     = method.icon;
+                      const selected = orderData.payment_method === method.value;
+                      return (
+                        <button
+                          key={method.value}
+                          type="button"
+                          onClick={() => setOrderData({ ...orderData, payment_method: method.value })}
+                          className={`flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl border-2 text-xs font-bold transition-all ${
+                            selected
+                              ? `bg-gradient-to-br ${method.color} text-white border-transparent shadow-lg scale-105`
+                              : 'bg-white border-gray-200 text-gray-500 hover:border-gray-300 hover:shadow-sm'
+                          }`}
+                        >
+                          <Icon size={18} />
+                          <span className="leading-tight text-center">{method.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="pt-3 border-t-2 border-gray-100">
                   <div className="flex justify-between items-center">
                     <span className="text-base font-bold text-gray-900">Total</span>
@@ -456,11 +500,12 @@ const NewOrder = () => {
                   </div>
                 </div>
 
-                {/* Meta */}
+                {/* Meta info */}
                 <div className="text-xs text-gray-400 space-y-0.5 pt-1">
                   <p>• {orderData.items.length} producto{orderData.items.length !== 1 ? 's' : ''}, {orderData.items.reduce((s,i)=>s+i.quantity,0)} u.</p>
                   <p>• {orderData.customer_type.toLowerCase()} · {orderData.include_tax ? 'con' : 'sin'} IVA</p>
                   {orderData.apply_discount && orderData.discount_percentage > 0 && <p>• Descuento {orderData.discount_percentage}%</p>}
+                  <p>• Pago: <span className="font-semibold text-gray-600">{selectedPayment.label}</span></p>
                 </div>
               </div>
 
@@ -499,7 +544,24 @@ const NewOrder = () => {
       {/* ── Mobile sticky footer ── */}
       <div className="fixed bottom-0 left-0 right-0 z-40 sm:hidden bg-white border-t border-gray-200 px-4 py-3 shadow-2xl">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-gray-500">{orderData.items.length} prod. · {orderData.items.reduce((s,i)=>s+i.quantity,0)} u.</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-500">{orderData.items.length} prod.</span>
+            {/* Mini selector de pago en footer mobile */}
+            <div className="flex items-center gap-1">
+              {PAYMENT_METHODS.map(m => {
+                const MIcon = m.icon;
+                const sel = orderData.payment_method === m.value;
+                return (
+                  <button key={m.value} type="button"
+                    onClick={() => setOrderData({ ...orderData, payment_method: m.value })}
+                    className={`p-1.5 rounded-lg border transition-all ${sel ? `bg-gradient-to-br ${m.color} text-white border-transparent` : 'bg-gray-100 text-gray-400 border-transparent'}`}
+                    title={m.label}>
+                    <MIcon size={14} />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <span className="text-lg font-bold text-emerald-600">${fmtAR(calcTotal())}</span>
         </div>
         <button onClick={handleSubmit} disabled={loading || !validation.isValid}
@@ -662,9 +724,7 @@ const NewOrder = () => {
               <div className="flex justify-between items-start mb-3">
                 <div>
                   <h3 className="text-lg font-bold text-gray-900">Catálogo</h3>
-                  <p className="text-xs text-gray-400">
-                    Precio: <span className="font-semibold text-blue-600">{orderData.customer_type}</span>
-                  </p>
+                  <p className="text-xs text-gray-400">Precio: <span className="font-semibold text-blue-600">{orderData.customer_type}</span></p>
                 </div>
                 <button onClick={() => { setShowProductModal(false); setSearchProduct(''); }}
                   className="p-2 hover:bg-gray-100 rounded-lg"><X size={22} /></button>
@@ -685,9 +745,9 @@ const NewOrder = () => {
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {filteredProducts.map(product => {
-                    const pf    = orderData.customer_type === 'DISTRIBUIDOR' ? 'price_distributor'
-                                : orderData.customer_type === 'PETSHOP'      ? 'price_petshop' : 'price_retail';
-                    const price = product[pf] || product.price;
+                    const pf     = orderData.customer_type === 'DISTRIBUIDOR' ? 'price_distributor'
+                                 : orderData.customer_type === 'PETSHOP'      ? 'price_petshop' : 'price_retail';
+                    const price  = product[pf] || product.price;
                     const inCart = orderData.items.some(i => i.product_id === product.id);
                     return (
                       <button key={product.id} onClick={() => handleAddProduct(product)}
@@ -755,6 +815,15 @@ const NewOrder = () => {
                     <span className="font-semibold text-gray-900">{v}</span>
                   </div>
                 ))}
+
+                {/* ✅ NUEVO: mostrar medio de pago en confirmación */}
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Medio de Pago</span>
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${selectedPayment.light}`}>
+                    <selectedPayment.icon size={12} />{selectedPayment.label}
+                  </span>
+                </div>
+
                 {orderData.apply_discount && orderData.discount_percentage > 0 && (
                   <div className="flex justify-between text-violet-700">
                     <span>Descuento ({orderData.discount_percentage}%)</span>

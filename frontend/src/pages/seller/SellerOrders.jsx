@@ -3,10 +3,28 @@ import { useNavigate } from 'react-router-dom';
 import {
   ShoppingCart, Search, Eye, Plus, ChevronLeft, ChevronRight,
   ArrowUpDown, ArrowUp, ArrowDown, X, User, Package,
-  CheckCircle, AlertCircle
+  CheckCircle, AlertCircle, Banknote, CreditCard, Building2
 } from 'lucide-react';
 import { orderService } from '../../services/api';
 import { logger } from '../../utils/logger';
+
+// ─── Medios de pago ───────────────────────────────────────────────────────────
+const PAYMENT_METHODS = {
+  EFECTIVO:      { label: 'Efectivo',      icon: Banknote,  bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
+  CHEQUE:        { label: 'Cheque',         icon: CreditCard, bg: 'bg-violet-50',  text: 'text-violet-700',  border: 'border-violet-200'  },
+  TRANSFERENCIA: { label: 'Transferencia',  icon: Building2,  bg: 'bg-blue-50',    text: 'text-blue-700',    border: 'border-blue-200'    },
+};
+
+const PaymentBadge = ({ method }) => {
+  const cfg = PAYMENT_METHODS[method];
+  if (!cfg) return null;
+  const Icon = cfg.icon;
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${cfg.bg} ${cfg.text} ${cfg.border}`}>
+      <Icon size={11} />{cfg.label}
+    </span>
+  );
+};
 
 const SellerOrders = () => {
   const navigate   = useNavigate();
@@ -62,7 +80,10 @@ const SellerOrders = () => {
     APROBADO:   { dot: 'bg-emerald-400', bg: 'bg-emerald-50', text: 'text-emerald-700' },
     RECHAZADO:  { dot: 'bg-red-400',     bg: 'bg-red-50',     text: 'text-red-600'     },
     PRODUCCION: { dot: 'bg-blue-400',    bg: 'bg-blue-50',    text: 'text-blue-700'    },
+    LISTA:      { dot: 'bg-violet-400',  bg: 'bg-violet-50',  text: 'text-violet-700'  },
+    ENVIADO:    { dot: 'bg-sky-400',     bg: 'bg-sky-50',     text: 'text-sky-700'     },
     ENTREGADO:  { dot: 'bg-gray-400',    bg: 'bg-gray-100',   text: 'text-gray-600'    },
+    CANCELADO:  { dot: 'bg-red-300',     bg: 'bg-red-50',     text: 'text-red-500'     },
   }[status] || { dot: 'bg-amber-400', bg: 'bg-amber-50', text: 'text-amber-700' });
 
   let processedOrders = orders.filter(o =>
@@ -70,16 +91,16 @@ const SellerOrders = () => {
     o.customer_name.toLowerCase().includes(searchTerm.toLowerCase())
   ).sort((a, b) => {
     let av = a[sortConfig.key], bv = b[sortConfig.key];
-    if (sortConfig.key === 'total')      { av = parseFloat(av||0); bv = parseFloat(bv||0); }
+    if (sortConfig.key === 'total')       { av = parseFloat(av||0); bv = parseFloat(bv||0); }
     else if (sortConfig.key === 'created_at') { av = new Date(av); bv = new Date(bv); }
-    else if (typeof av === 'string')     { av = av.toLowerCase();  bv = bv.toLowerCase();  }
+    else if (typeof av === 'string')      { av = av.toLowerCase();  bv = bv.toLowerCase();  }
     if (av < bv) return sortConfig.direction === 'asc' ? -1 :  1;
     if (av > bv) return sortConfig.direction === 'asc' ?  1 : -1;
     return 0;
   });
 
-  const totalPages   = Math.ceil(processedOrders.length / itemsPerPage);
-  const startIndex   = (currentPage - 1) * itemsPerPage;
+  const totalPages    = Math.ceil(processedOrders.length / itemsPerPage);
+  const startIndex    = (currentPage - 1) * itemsPerPage;
   const currentOrders = processedOrders.slice(startIndex, startIndex + itemsPerPage);
 
   const SortableHeader = ({ column, label, className = '' }) => {
@@ -164,14 +185,16 @@ const SellerOrders = () => {
           <>
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px]">
+                <table className="w-full min-w-[600px]">
                   <thead className="bg-gradient-to-r from-gray-50 to-gray-100/50 border-b border-gray-200">
                     <tr>
-                      <SortableHeader column="order_number"   label="N° Orden" className="text-left" />
-                      <SortableHeader column="customer_name"  label="Cliente"  className="text-left" />
-                      <SortableHeader column="created_at"     label="Fecha"    className="text-left" />
-                      <SortableHeader column="total"          label="Total"    className="text-right" />
-                      <SortableHeader column="status"         label="Estado"   className="text-center" />
+                      <SortableHeader column="order_number"  label="N° Orden"  className="text-left" />
+                      <SortableHeader column="customer_name" label="Cliente"   className="text-left" />
+                      <SortableHeader column="created_at"    label="Fecha"     className="text-left" />
+                      <SortableHeader column="total"         label="Total"     className="text-right" />
+                      {/* ✅ NUEVO: columna Pago visible en ≥ md */}
+                      <th className="px-5 py-4 text-center text-xs font-bold text-gray-600 uppercase hidden md:table-cell">Pago</th>
+                      <SortableHeader column="status"        label="Estado"    className="text-center" />
                       <th className="px-5 py-4 text-center text-xs font-bold text-gray-600 uppercase">Ver</th>
                     </tr>
                   </thead>
@@ -185,7 +208,7 @@ const SellerOrders = () => {
                           </td>
                           <td className="px-5 py-3.5">
                             <p className="font-semibold text-gray-900 text-sm leading-tight">{order.customer_name}</p>
-                            {order.customer_email && <p className="text-xs text-gray-400 truncate max-w-[160px]">{order.customer_email}</p>}
+                            {order.customer_email && <p className="text-xs text-gray-400 truncate max-w-[140px]">{order.customer_email}</p>}
                           </td>
                           <td className="px-5 py-3.5">
                             <span className="text-xs text-gray-500">
@@ -196,6 +219,10 @@ const SellerOrders = () => {
                             <span className="font-bold text-gray-900 text-sm">
                               ${parseFloat(order.total).toLocaleString('es-AR')}
                             </span>
+                          </td>
+                          {/* ✅ NUEVO: medio de pago en tabla (≥ md) */}
+                          <td className="px-5 py-3.5 text-center hidden md:table-cell">
+                            <PaymentBadge method={order.payment_method} />
                           </td>
                           <td className="px-5 py-3.5 text-center">
                             <span className={`inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full font-bold ${b.bg} ${b.text}`}>
@@ -264,8 +291,13 @@ const OrderDetailModal = ({ order, onClose }) => {
     APROBADO:   { dot: 'bg-emerald-400', bg: 'bg-emerald-50', text: 'text-emerald-700' },
     RECHAZADO:  { dot: 'bg-red-400',     bg: 'bg-red-50',     text: 'text-red-600'     },
     PRODUCCION: { dot: 'bg-blue-400',    bg: 'bg-blue-50',    text: 'text-blue-700'    },
+    LISTA:      { dot: 'bg-violet-400',  bg: 'bg-violet-50',  text: 'text-violet-700'  },
+    ENVIADO:    { dot: 'bg-sky-400',     bg: 'bg-sky-50',     text: 'text-sky-700'     },
     ENTREGADO:  { dot: 'bg-gray-400',    bg: 'bg-gray-100',   text: 'text-gray-600'    },
+    CANCELADO:  { dot: 'bg-red-300',     bg: 'bg-red-50',     text: 'text-red-500'     },
   }[order.status] || { dot: 'bg-amber-400', bg: 'bg-amber-50', text: 'text-amber-700' };
+
+  const pmCfg = PAYMENT_METHODS[order.payment_method];
 
   return (
     <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
@@ -279,7 +311,7 @@ const OrderDetailModal = ({ order, onClose }) => {
           <div>
             <div className="flex items-center gap-3 mb-1">
               <h2 className="text-xl font-bold font-mono">{order.order_number}</h2>
-              <span className={`inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full font-bold bg-white/20 text-white`}>
+              <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full font-bold bg-white/20 text-white">
                 <span className={`w-1.5 h-1.5 rounded-full ${b.dot}`} />{order.status}
               </span>
             </div>
@@ -305,6 +337,22 @@ const OrderDetailModal = ({ order, onClose }) => {
             </div>
           </div>
 
+          {/* ✅ NUEVO: Medio de pago */}
+          {pmCfg && (() => {
+            const PmIcon = pmCfg.icon;
+            return (
+              <div className={`p-4 rounded-xl border-2 flex items-center gap-4 ${pmCfg.bg} ${pmCfg.border}`}>
+                <div className={`p-2.5 rounded-xl flex-shrink-0 ${pmCfg.bg}`}>
+                  <PmIcon size={20} className={pmCfg.text} />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-gray-400 uppercase mb-0.5">Medio de Pago</p>
+                  <p className={`font-bold ${pmCfg.text}`}>{pmCfg.label}</p>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Productos */}
           <div>
             <div className="flex items-center gap-2 mb-3">
@@ -329,15 +377,39 @@ const OrderDetailModal = ({ order, onClose }) => {
             </div>
           </div>
 
-          {/* Total */}
-          <div className="p-4 bg-gradient-to-r from-gray-50 to-gray-100 rounded-xl border-2 border-gray-200 flex justify-between items-center">
-            <span className="font-bold text-gray-900 text-lg">Total</span>
-            <span className="text-2xl font-bold text-blue-600">${parseFloat(order.total).toLocaleString('es-AR')}</span>
+          {/* ✅ NUEVO: Desglose de totales */}
+          <div className="bg-gray-50 rounded-xl border border-gray-200 overflow-hidden">
+            <div className="divide-y divide-gray-200">
+              {order.discount > 0 && (
+                <div className="px-4 py-2.5 flex justify-between text-sm">
+                  <span className="text-gray-500">Descuento</span>
+                  <span className="font-semibold text-violet-600">−${parseFloat(order.discount).toLocaleString('es-AR')}</span>
+                </div>
+              )}
+              {order.tax > 0 && (
+                <div className="px-4 py-2.5 flex justify-between text-sm">
+                  <span className="text-gray-500">IVA 21%</span>
+                  <span className="font-semibold">${parseFloat(order.tax).toLocaleString('es-AR')}</span>
+                </div>
+              )}
+              <div className="px-4 py-3 flex justify-between items-center bg-white">
+                <span className="font-bold text-gray-900 text-base">Total</span>
+                <span className="text-2xl font-bold text-blue-600">${parseFloat(order.total).toLocaleString('es-AR')}</span>
+              </div>
+            </div>
           </div>
+
           {order.notes && (
             <div className="p-4 bg-amber-50 rounded-xl border border-amber-200">
               <p className="text-xs font-bold text-gray-500 uppercase mb-1">Notas</p>
               <p className="text-sm text-gray-700 italic">"{order.notes}"</p>
+            </div>
+          )}
+
+          {order.rejection_reason && (
+            <div className="p-4 bg-red-50 rounded-xl border border-red-200">
+              <p className="text-xs font-bold text-red-500 uppercase mb-1">Motivo de rechazo</p>
+              <p className="text-sm text-red-700">{order.rejection_reason}</p>
             </div>
           )}
         </div>

@@ -3,11 +3,30 @@ import {
   Eye, CheckCircle, XCircle, Clock, Search, ShoppingCart, Calendar,
   User, Package, X, ChevronDown, ChevronRight, ArrowUpDown, ArrowUp,
   ArrowDown, ChevronLeft, ChevronRight as ChevronRightIcon,
-  AlertTriangle, FileText
+  AlertTriangle, FileText,
+  Banknote, CreditCard, Building2
 } from 'lucide-react';
 import { orderService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import RemitoGenerator from './RemitoGenerator';
+
+// ─── Medios de pago ───────────────────────────────────────────────────────────
+const PAYMENT_CFG = {
+  EFECTIVO:      { label: 'Efectivo',      icon: Banknote,   bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
+  CHEQUE:        { label: 'Cheque',        icon: CreditCard, bg: 'bg-violet-50',  text: 'text-violet-700',  border: 'border-violet-200'  },
+  TRANSFERENCIA: { label: 'Transferencia', icon: Building2,  bg: 'bg-blue-50',    text: 'text-blue-700',    border: 'border-blue-200'    },
+};
+
+const PaymentBadge = ({ method }) => {
+  const cfg = PAYMENT_CFG[method];
+  if (!cfg) return null;
+  const Icon = cfg.icon;
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${cfg.bg} ${cfg.text} ${cfg.border}`}>
+      <Icon size={11} />{cfg.label}
+    </span>
+  );
+};
 
 const Orders = () => {
   const [orders, setOrders] = useState([]);
@@ -277,7 +296,7 @@ const Orders = () => {
           </div>
         </div>
 
-        {/* Status Filters — scroll horizontal en mobile */}
+        {/* Status Filters */}
         <div className="mb-6 overflow-x-auto pb-2">
           <div className="flex space-x-2 min-w-max">
             {filterButtons.map(({ id, label, icon: Icon }) => (
@@ -326,6 +345,8 @@ const Orders = () => {
                       <SortableHeader column="customer_name" label="Cliente"  className="text-left"   />
                       <SortableHeader column="created_at"    label="Fecha"   className="text-left"   />
                       <SortableHeader column="total"         label="Total"   className="text-right"  />
+                      {/* PAGO — oculto en mobile, visible ≥ lg */}
+                      <th className="px-6 py-4 text-center text-xs font-bold text-gray-700 uppercase tracking-wider hidden lg:table-cell">Pago</th>
                       <SortableHeader column="status"        label="Estado"  className="text-center" />
                       <th className="px-6 py-4 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Acciones</th>
                     </tr>
@@ -360,6 +381,10 @@ const Orders = () => {
                                 ${parseFloat(order.total).toLocaleString('es-AR')}
                               </span>
                             </td>
+                            {/* PAGO en tabla */}
+                            <td className="px-6 py-4 text-center hidden lg:table-cell">
+                              <PaymentBadge method={order.payment_method} />
+                            </td>
                             <td className="px-6 py-4 text-center">
                               <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${statusBadge.bgLight} ${statusBadge.textColor}`}>
                                 <span className={`w-2 h-2 rounded-full ${statusBadge.color} mr-2`} />
@@ -392,14 +417,20 @@ const Orders = () => {
 
                           {isExpanded && (
                             <tr className="bg-gray-50">
-                              <td colSpan="7" className="px-6 py-6">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                              <td colSpan="8" className="px-6 py-6">
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                   <div>
                                     <h4 className="text-sm font-bold text-gray-700 mb-3">Información del Cliente</h4>
                                     <div className="space-y-2 text-sm">
                                       <p><span className="font-semibold">Teléfono:</span> {order.customer_phone || '-'}</p>
                                       <p><span className="font-semibold">Vendedor:</span> {order.seller_email || '-'}</p>
                                     </div>
+                                  </div>
+                                  {/* PAGO en expanded — siempre visible */}
+                                  <div>
+                                    <h4 className="text-sm font-bold text-gray-700 mb-3">Medio de Pago</h4>
+                                    <PaymentBadge method={order.payment_method} />
+                                    {!order.payment_method && <span className="text-sm text-gray-400">—</span>}
                                   </div>
                                   <div>
                                     <h4 className="text-sm font-bold text-gray-700 mb-3">Resumen</h4>
@@ -475,6 +506,13 @@ const Orders = () => {
                   <p><span className="font-semibold">Orden:</span> {orderToProcess.order_number}</p>
                   <p><span className="font-semibold">Cliente:</span> {orderToProcess.customer_name}</p>
                   <p><span className="font-semibold">Total:</span> ${parseFloat(orderToProcess.total).toLocaleString('es-AR')}</p>
+                  {/* PAGO en modal aprobación */}
+                  {orderToProcess.payment_method && (
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold">Pago:</span>
+                      <PaymentBadge method={orderToProcess.payment_method} />
+                    </div>
+                  )}
                 </div>
                 <p className="text-gray-600 mb-6">La orden será aprobada y enviada a producción.</p>
                 <div className="flex space-x-3">
@@ -510,6 +548,13 @@ const Orders = () => {
                   <p><span className="font-semibold text-gray-700">Orden:</span> <span className="font-mono text-blue-600">{orderToProcess.order_number}</span></p>
                   <p><span className="font-semibold text-gray-700">Cliente:</span> {orderToProcess.customer_name}</p>
                   <p><span className="font-semibold text-gray-700">Total:</span> <span className="font-bold text-red-600">${parseFloat(orderToProcess.total).toLocaleString('es-AR')}</span></p>
+                  {/* PAGO en modal rechazo */}
+                  {orderToProcess.payment_method && (
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-gray-700">Pago:</span>
+                      <PaymentBadge method={orderToProcess.payment_method} />
+                    </div>
+                  )}
                 </div>
                 <div className="mb-4 p-4 bg-yellow-50 border-2 border-yellow-200 rounded-xl flex items-start space-x-3">
                   <AlertTriangle className="text-yellow-600 flex-shrink-0 mt-0.5" size={18} />
@@ -560,98 +605,129 @@ const Orders = () => {
   );
 };
 
-const OrderDetailModal = ({ order, onClose }) => (
-  <div
-    className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
-    style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
-    onClick={onClose}
-  >
-    <div
-      className="bg-white w-full sm:max-w-4xl rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-hidden shadow-2xl"
-      onClick={e => e.stopPropagation()}
-    >
-      <div className="flex justify-center pt-3 sm:hidden"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
-      <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6 text-white">
-        <div className="flex justify-between items-start">
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-bold mb-1">{order.order_number}</h2>
-            <p className="text-blue-100 text-sm">
-              {new Date(order.created_at).toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-            </p>
-          </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition-colors"><X size={24} /></button>
-        </div>
-      </div>
+const OrderDetailModal = ({ order, onClose }) => {
+  const statusBadge = {
+    PENDIENTE:  { color: 'bg-yellow-500', bgLight: 'bg-yellow-50', textColor: 'text-yellow-700' },
+    APROBADO:   { color: 'bg-green-500',  bgLight: 'bg-green-50',  textColor: 'text-green-700'  },
+    RECHAZADO:  { color: 'bg-red-500',    bgLight: 'bg-red-50',    textColor: 'text-red-700'    },
+    PRODUCCION: { color: 'bg-blue-500',   bgLight: 'bg-blue-50',   textColor: 'text-blue-700'   },
+    LISTA:      { color: 'bg-purple-500', bgLight: 'bg-purple-50', textColor: 'text-purple-700' },
+    ENVIADO:    { color: 'bg-indigo-500', bgLight: 'bg-indigo-50', textColor: 'text-indigo-700' },
+    ENTREGADO:  { color: 'bg-green-600',  bgLight: 'bg-green-50',  textColor: 'text-green-800'  },
+    CANCELADO:  { color: 'bg-gray-500',   bgLight: 'bg-gray-50',   textColor: 'text-gray-700'   },
+  }[order.status] || { color: 'bg-yellow-500', bgLight: 'bg-yellow-50', textColor: 'text-yellow-700' };
 
-      <div className="overflow-y-auto max-h-[calc(90vh-180px)] p-6">
-        {/* Cliente */}
-        <div className="mb-6 p-5 bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl border-2 border-blue-100">
-          <div className="flex items-start space-x-4">
-            <div className="flex-shrink-0 p-3 bg-blue-500 rounded-xl shadow-lg"><User className="text-white" size={22} /></div>
+  const pmCfg = PAYMENT_CFG[order.payment_method];
+
+  return (
+    <div
+      className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
+      style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
+      onClick={onClose}
+    >
+      <div
+        className="bg-white w-full sm:max-w-4xl rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex justify-center pt-3 sm:hidden flex-shrink-0"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
+        <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6 text-white flex-shrink-0">
+          <div className="flex justify-between items-start">
             <div>
-              <h3 className="font-bold text-lg text-gray-900 mb-2">Información del Cliente</h3>
-              <p className="font-semibold text-gray-900">{order.customer_name}</p>
-              <p className="text-sm text-gray-600">{order.customer_email}</p>
-              {order.customer_phone && <p className="text-sm text-gray-600">{order.customer_phone}</p>}
-              {order.seller_email && (
-                <div className="pt-2 border-t border-blue-200 mt-2">
-                  <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Vendedor</p>
-                  <p className="text-sm text-gray-700">{order.seller_email}</p>
+              <h2 className="text-2xl sm:text-3xl font-bold mb-1">{order.order_number}</h2>
+              <p className="text-blue-100 text-sm">
+                {new Date(order.created_at).toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+              </p>
+            </div>
+            <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition-colors"><X size={24} /></button>
+          </div>
+        </div>
+
+        <div className="overflow-y-auto flex-1 p-6 space-y-5">
+          {/* Cliente */}
+          <div className="p-5 bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl border-2 border-blue-100">
+            <div className="flex items-start space-x-4">
+              <div className="flex-shrink-0 p-3 bg-blue-500 rounded-xl shadow-lg"><User className="text-white" size={22} /></div>
+              <div>
+                <h3 className="font-bold text-lg text-gray-900 mb-2">Información del Cliente</h3>
+                <p className="font-semibold text-gray-900">{order.customer_name}</p>
+                <p className="text-sm text-gray-600">{order.customer_email}</p>
+                {order.customer_phone && <p className="text-sm text-gray-600">{order.customer_phone}</p>}
+                {order.seller_email && (
+                  <div className="pt-2 border-t border-blue-200 mt-2">
+                    <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Vendedor</p>
+                    <p className="text-sm text-gray-700">{order.seller_email}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* PAGO en modal detalle */}
+          {pmCfg && (() => {
+            const PmIcon = pmCfg.icon;
+            return (
+              <div className={`p-4 rounded-xl border-2 flex items-center gap-4 ${pmCfg.bg} ${pmCfg.border}`}>
+                <div className="p-2.5 rounded-xl bg-white/60 flex-shrink-0">
+                  <PmIcon size={22} className={pmCfg.text} />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-gray-400 uppercase mb-0.5">Medio de Pago</p>
+                  <p className={`font-bold text-base ${pmCfg.text}`}>{pmCfg.label}</p>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Productos */}
+          <div>
+            <h3 className="font-bold text-lg mb-4 flex items-center space-x-2 text-gray-900">
+              <Package className="text-blue-500" size={20} />
+              <span>Productos ({order.items?.length || 0})</span>
+            </h3>
+            <div className="space-y-3">
+              {order.items?.length > 0 ? order.items.map((item, index) => (
+                <div key={item.id || index} className="p-5 bg-white border-2 border-gray-200 rounded-xl hover:border-blue-300 transition-colors">
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1">
+                      <p className="font-semibold text-gray-900 text-base mb-1">{item.product_name}</p>
+                      <p className="text-sm text-gray-500 font-mono">SKU: {item.sku}</p>
+                    </div>
+                    <div className="text-right ml-4">
+                      <p className="text-sm text-gray-600 mb-1">{item.quantity} × ${parseFloat(item.unit_price).toLocaleString('es-AR')}</p>
+                      <p className="text-xl font-bold text-blue-600">${parseFloat(item.subtotal).toLocaleString('es-AR')}</p>
+                    </div>
+                  </div>
+                </div>
+              )) : (
+                <div className="text-center py-8 text-gray-400">
+                  <Package size={48} className="mx-auto mb-2 opacity-30" />
+                  <p className="text-sm">No hay productos en esta orden</p>
                 </div>
               )}
             </div>
           </div>
-        </div>
 
-        {/* Productos */}
-        <div className="mb-6">
-          <h3 className="font-bold text-lg mb-4 flex items-center space-x-2 text-gray-900">
-            <Package className="text-blue-500" size={20} />
-            <span>Productos ({order.items?.length || 0})</span>
-          </h3>
-          <div className="space-y-3">
-            {order.items?.length > 0 ? order.items.map((item, index) => (
-              <div key={item.id || index} className="p-5 bg-white border-2 border-gray-200 rounded-xl hover:border-blue-300 transition-colors">
-                <div className="flex justify-between items-start">
-                  <div className="flex-1">
-                    <p className="font-semibold text-gray-900 text-base mb-1">{item.product_name}</p>
-                    <p className="text-sm text-gray-500 font-mono">SKU: {item.sku}</p>
-                  </div>
-                  <div className="text-right ml-4">
-                    <p className="text-sm text-gray-600 mb-1">{item.quantity} × ${parseFloat(item.unit_price).toLocaleString('es-AR')}</p>
-                    <p className="text-xl font-bold text-blue-600">${parseFloat(item.subtotal).toLocaleString('es-AR')}</p>
-                  </div>
-                </div>
-              </div>
-            )) : (
-              <div className="text-center py-8 text-gray-400">
-                <Package size={48} className="mx-auto mb-2 opacity-30" />
-                <p className="text-sm">No hay productos en esta orden</p>
-              </div>
-            )}
+          {/* Totales */}
+          <div className="p-6 bg-gradient-to-br from-gray-50 to-gray-100 rounded-2xl border-2 border-gray-200">
+            <div className="flex justify-between items-center text-lg mb-3">
+              <span className="font-semibold text-gray-700">Subtotal</span>
+              <span className="font-bold text-gray-900">${parseFloat(order.subtotal || order.total).toLocaleString('es-AR')}</span>
+            </div>
+            <div className="flex justify-between items-center text-2xl font-bold pt-3 border-t-2 border-gray-300">
+              <span className="text-gray-900">Total</span>
+              <span className="text-blue-600">${parseFloat(order.total).toLocaleString('es-AR')}</span>
+            </div>
           </div>
         </div>
 
-        {/* Totales */}
-        <div className="p-6 bg-gradient-to-br from-gray-50 to-gray-100 rounded-2xl border-2 border-gray-200">
-          <div className="flex justify-between items-center text-lg mb-3">
-            <span className="font-semibold text-gray-700">Subtotal</span>
-            <span className="font-bold text-gray-900">${parseFloat(order.subtotal || order.total).toLocaleString('es-AR')}</span>
-          </div>
-          <div className="flex justify-between items-center text-2xl font-bold pt-3 border-t-2 border-gray-300">
-            <span className="text-gray-900">Total</span>
-            <span className="text-blue-600">${parseFloat(order.total).toLocaleString('es-AR')}</span>
-          </div>
+        <div className="p-6 border-t-2 border-gray-100 bg-gray-50 flex justify-end flex-shrink-0">
+          <button onClick={onClose} className="px-6 py-3 bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-800 text-white rounded-xl font-semibold shadow-lg transition-all">
+            Cerrar
+          </button>
         </div>
-      </div>
-
-      <div className="p-6 border-t-2 border-gray-100 bg-gray-50 flex justify-end">
-        <button onClick={onClose} className="px-6 py-3 bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-800 text-white rounded-xl font-semibold shadow-lg transition-all">
-          Cerrar
-        </button>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default Orders;

@@ -5,35 +5,41 @@ function generateUUID() {
   return crypto.randomUUID();
 }
 
+const VALID_PAYMENT_METHODS = ['EFECTIVO', 'CHEQUE', 'TRANSFERENCIA'];
+
 class Order {
   static async create({ 
     customer_id, seller_id, items, subtotal, tax, shipping, total,
-    notes, shipping_address, discount, include_tax, discount_type, discount_value
+    notes, shipping_address, discount, include_tax, discount_type, discount_value,
+    payment_method
   }) {
     const connection = await pool.getConnection();
     
     try {
       await connection.beginTransaction();
 
-      const orderId = generateUUID();
+      const orderId     = generateUUID();
       const orderNumber = await this.generateOrderNumber();
 
-      const safeNotes          = notes || null;
+      const safeNotes           = notes || null;
       const safeShippingAddress = shipping_address || null;
-      const safeShipping       = shipping || 0;
-      const safeTax            = tax || 0;
-      const safeDiscount       = discount || 0;
+      const safeShipping        = shipping || 0;
+      const safeTax             = tax || 0;
+      const safeDiscount        = discount || 0;
+      const safePaymentMethod   = payment_method || 'EFECTIVO';
 
       await connection.execute(
         `INSERT INTO orders (
           id, order_number, customer_id, seller_id, status, payment_status,
-          subtotal, tax, shipping, discount, total, notes, shipping_address
-        ) VALUES (?, ?, ?, ?, 'PENDIENTE', 'PENDING', ?, ?, ?, ?, ?, ?, ?)`,
+          subtotal, tax, shipping, discount, total, notes, shipping_address,
+          payment_method
+        ) VALUES (?, ?, ?, ?, 'PENDIENTE', 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           orderId, orderNumber, customer_id, seller_id,
           parseFloat(subtotal), parseFloat(safeTax), parseFloat(safeShipping),
           parseFloat(safeDiscount), parseFloat(total),
-          safeNotes, safeShippingAddress
+          safeNotes, safeShippingAddress,
+          safePaymentMethod
         ]
       );
 
@@ -122,7 +128,6 @@ class Order {
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-    // ✅ LIMIT y OFFSET como parámetros, no interpolados
     const [rows] = await pool.query(
       `SELECT o.*, 
               c.name as customer_name, c.email as customer_email, c.phone as customer_phone,
@@ -167,7 +172,6 @@ class Order {
 
   static async updateStatus(id, status, userId, notes = null) {
     const connection = await pool.getConnection();
-
     try {
       await connection.beginTransaction();
 
@@ -218,54 +222,55 @@ class Order {
   }
 
   static async generateOrderNumber() {
-    const date  = new Date();
-    const year  = date.getFullYear().toString().slice(-2);
-    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const date   = new Date();
+    const year   = date.getFullYear().toString().slice(-2);
+    const month  = (date.getMonth() + 1).toString().padStart(2, '0');
     const prefix = `ORD-${year}${month}`;
 
-    // ✅ CORREGIDO: parámetro en lugar de interpolación directa
     const [rows] = await pool.query(
-      `SELECT order_number 
-       FROM orders 
-       WHERE order_number LIKE ?
-       ORDER BY created_at DESC 
-       LIMIT 1`,
+      `SELECT order_number FROM orders WHERE order_number LIKE ? ORDER BY created_at DESC LIMIT 1`,
       [`${prefix}%`]
     );
 
     let sequence = 1;
     if (rows[0]) {
-      const lastNumber = rows[0].order_number;
-      sequence = parseInt(lastNumber.split('-')[2]) + 1;
+      sequence = parseInt(rows[0].order_number.split('-')[2]) + 1;
     }
 
     return `${prefix}-${sequence.toString().padStart(4, '0')}`;
   }
 
-  static async getStats({ seller_id, start_date, end_date }) {
+  static async getStats({ seller_id, start_date, end_date } = {}) {
     let conditions = [];
     let params     = [];
 
-    if (seller_id)   { conditions.push('seller_id = ?');    params.push(seller_id); }
-    if (start_date)  { conditions.push('created_at >= ?');  params.push(start_date); }
-    if (end_date)    { conditions.push('created_at <= ?');  params.push(end_date); }
+    if (seller_id)  { conditions.push('seller_id = ?');   params.push(seller_id); }
+    if (start_date) { conditions.push('created_at >= ?'); params.push(start_date); }
+    if (end_date)   { conditions.push('created_at <= ?'); params.push(end_date); }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const [rows] = await pool.query(
       `SELECT 
          COUNT(*) as total_orders,
-         SUM(CASE WHEN status = 'PENDIENTE' THEN 1 ELSE 0 END) as pending_orders,
-         SUM(CASE WHEN status = 'APROBADO' THEN 1 ELSE 0 END) as approved_orders,
-         SUM(CASE WHEN status = 'RECHAZADO' THEN 1 ELSE 0 END) as rejected_orders,
-         SUM(CASE WHEN status = 'ENTREGADO' THEN 1 ELSE 0 END) as delivered_orders,
+         SUM(CASE WHEN status = 'PENDIENTE'  THEN 1 ELSE 0 END) as pending_orders,
+         SUM(CASE WHEN status = 'APROBADO'   THEN 1 ELSE 0 END) as approved_orders,
+         SUM(CASE WHEN status = 'RECHAZADO'  THEN 1 ELSE 0 END) as rejected_orders,
+         SUM(CASE WHEN status = 'ENTREGADO'  THEN 1 ELSE 0 END) as delivered_orders,
          SUM(total) as total_revenue,
-         AVG(total) as average_order_value
+         AVG(total) as average_order_value,
+         SUM(CASE WHEN payment_method = 'EFECTIVO'      THEN 1 ELSE 0 END) as efectivo_count,
+         SUM(CASE WHEN payment_method = 'CHEQUE'        THEN 1 ELSE 0 END) as cheque_count,
+         SUM(CASE WHEN payment_method = 'TRANSFERENCIA' THEN 1 ELSE 0 END) as transferencia_count
        FROM orders
        ${whereClause}`,
       params
     );
     return rows[0];
+  }
+
+  static get VALID_PAYMENT_METHODS() {
+    return VALID_PAYMENT_METHODS;
   }
 }
 

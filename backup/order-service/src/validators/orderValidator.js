@@ -1,5 +1,7 @@
 const Joi = require('joi');
 
+const PAYMENT_METHODS = ['EFECTIVO', 'CHEQUE', 'TRANSFERENCIA'];
+
 // Schema para crear orden
 const createOrderSchema = Joi.object({
   customer_id: Joi.string().uuid().required().messages({
@@ -9,14 +11,35 @@ const createOrderSchema = Joi.object({
   items: Joi.array().items(
     Joi.object({
       product_id: Joi.string().uuid().required(),
-      quantity: Joi.number().integer().min(1).required(),
+      quantity:   Joi.number().integer().min(1).required(),
       unit_price: Joi.number().min(0).required()
     })
   ).min(1).required().messages({
     'array.min': 'Debe incluir al menos un item',
     'any.required': 'items es requerido'
   }),
-  notes: Joi.string().max(500).allow('', null)
+  // Campos financieros que el frontend calcula y envía
+  subtotal:          Joi.number().min(0).required(),
+  tax:               Joi.number().min(0).default(0),
+  shipping:          Joi.number().min(0).default(0),
+  discount:          Joi.number().min(0).default(0),
+  total:             Joi.number().min(0).required(),
+  // Opcionales
+  notes:             Joi.string().max(500).allow('', null),
+  shipping_address:  Joi.string().max(500).allow('', null),
+  include_tax:       Joi.boolean().default(false),
+  apply_discount:    Joi.boolean().default(false),
+  discount_type:     Joi.string().allow('', null),
+  discount_value:    Joi.number().min(0).default(0),
+  discount_percentage: Joi.number().min(0).max(100).default(0),
+  // ✅ NUEVO: medio de pago requerido
+  payment_method: Joi.string()
+    .valid(...PAYMENT_METHODS)
+    .required()
+    .messages({
+      'any.only':    `payment_method debe ser uno de: ${PAYMENT_METHODS.join(', ')}`,
+      'any.required': 'payment_method es requerido'
+    })
 });
 
 // Schema para actualizar orden
@@ -25,10 +48,12 @@ const updateOrderSchema = Joi.object({
   items: Joi.array().items(
     Joi.object({
       product_id: Joi.string().uuid().required(),
-      quantity: Joi.number().integer().min(1).required(),
+      quantity:   Joi.number().integer().min(1).required(),
       unit_price: Joi.number().min(0).required()
     })
-  ).min(1).required()
+  ).min(1).required(),
+  // ✅ NUEVO: permite actualizar el medio de pago
+  payment_method: Joi.string().valid(...PAYMENT_METHODS).allow(null)
 });
 
 // Schema para cambiar estado
@@ -63,14 +88,16 @@ const cancelOrderSchema = Joi.object({
 
 // Schema para queries de listado
 const listOrdersQuerySchema = Joi.object({
-  page: Joi.number().integer().min(1).default(1),
+  page:  Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(100).default(10),
   status: Joi.string().valid(
     'PENDIENTE', 'APROBADO', 'RECHAZADO', 
     'PRODUCCION', 'LISTA', 'ENVIADO', 'ENTREGADO', 'CANCELADO'
   ),
+  // ✅ NUEVO: permite filtrar por medio de pago
+  payment_method: Joi.string().valid(...PAYMENT_METHODS),
   start_date: Joi.date().iso(),
-  end_date: Joi.date().iso().min(Joi.ref('start_date'))
+  end_date:   Joi.date().iso().min(Joi.ref('start_date'))
 });
 
 module.exports = {
@@ -80,5 +107,6 @@ module.exports = {
   approveOrderSchema,
   rejectOrderSchema,
   cancelOrderSchema,
-  listOrdersQuerySchema
+  listOrdersQuerySchema,
+  PAYMENT_METHODS
 };

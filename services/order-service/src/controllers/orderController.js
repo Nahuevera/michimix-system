@@ -4,16 +4,13 @@ const stockClient = require('../services/stockClient');
 const notificationClient = require('../services/notificationClient');
 const { handleError } = require('@michimix/middlewares');
 
-// Headers internos para llamadas service-to-service
-// El gateway ya verificó el JWT e inyectó x-user-*
-// Los servicios internos confían en estos headers sin re-verificar el JWT
 function buildInternalHeaders(req) {
   const headers = { 'Content-Type': 'application/json' };
-  if (req.headers['authorization'])    headers['Authorization']  = req.headers['authorization'];
-  if (req.headers['x-user-id'])        headers['x-user-id']      = req.headers['x-user-id'];
-  if (req.headers['x-user-email'])     headers['x-user-email']   = req.headers['x-user-email'];
-  if (req.headers['x-user-role'])      headers['x-user-role']    = req.headers['x-user-role'];
-  if (req.headers['x-request-id'])     headers['x-request-id']   = req.headers['x-request-id'];
+  if (req.headers['authorization'])  headers['Authorization']  = req.headers['authorization'];
+  if (req.headers['x-user-id'])      headers['x-user-id']      = req.headers['x-user-id'];
+  if (req.headers['x-user-email'])   headers['x-user-email']   = req.headers['x-user-email'];
+  if (req.headers['x-user-role'])    headers['x-user-role']    = req.headers['x-user-role'];
+  if (req.headers['x-request-id'])   headers['x-request-id']   = req.headers['x-request-id'];
   return headers;
 }
 
@@ -23,7 +20,8 @@ class OrderController {
       const {
         customer_id, items, subtotal, tax, shipping, total,
         customer, notes, shipping_address, discount,
-        include_tax, discount_type, discount_value
+        include_tax, discount_type, discount_value,
+        payment_method  // ✅ NUEVO
       } = req.body;
 
       const seller_id = req.user.id;
@@ -35,12 +33,20 @@ class OrderController {
       if (!subtotal || !total) {
         return res.status(400).json({ error: 'Subtotal y total son requeridos' });
       }
+      // ✅ NUEVO: validar medio de pago
+      if (!payment_method || !Order.VALID_PAYMENT_METHODS.includes(payment_method)) {
+        return res.status(400).json({ 
+          error: `payment_method debe ser uno de: ${Order.VALID_PAYMENT_METHODS.join(', ')}` 
+        });
+      }
 
       let finalCustomerId = customer_id;
 
       if (!customer_id && customer) {
         const existingCustomer = await Customer.findByEmailOrPhone(customer.email, customer.phone);
-        finalCustomerId = existingCustomer ? existingCustomer.id : (await Customer.create(customer)).id;
+        finalCustomerId = existingCustomer
+          ? existingCustomer.id
+          : (await Customer.create(customer)).id;
       }
 
       if (!finalCustomerId) {
@@ -68,19 +74,20 @@ class OrderController {
       }
 
       const order = await Order.create({
-        customer_id: finalCustomerId,
+        customer_id:    finalCustomerId,
         seller_id,
         items,
         subtotal:       parseFloat(subtotal),
-        tax:            tax        ? parseFloat(tax)        : 0,
-        shipping:       shipping   ? parseFloat(shipping)   : 0,
-        discount:       discount   ? parseFloat(discount)   : 0,
+        tax:            tax       ? parseFloat(tax)       : 0,
+        shipping:       shipping  ? parseFloat(shipping)  : 0,
+        discount:       discount  ? parseFloat(discount)  : 0,
         total:          parseFloat(total),
         notes:          notes           || null,
         shipping_address: shipping_address || null,
         include_tax:    include_tax !== undefined ? include_tax : true,
-        discount_type:  discount_type   || null,
-        discount_value: discount_value  ? parseFloat(discount_value) : 0
+        discount_type:  discount_type  || null,
+        discount_value: discount_value ? parseFloat(discount_value) : 0,
+        payment_method  // ✅ NUEVO
       });
 
       try {
@@ -174,7 +181,6 @@ class OrderController {
         return res.status(404).json({ error: 'Orden no encontrada' });
       }
 
-      // Liberar stock si se rechaza
       if (status === 'RECHAZADO' && order.status !== 'RECHAZADO') {
         try {
           const stockItems = order.items.map(item => ({ product_id: item.product_id, quantity: item.quantity }));
@@ -186,13 +192,10 @@ class OrderController {
 
       const updatedOrder = await Order.updateStatus(id, status, user.id, notes);
 
-      // Crear orden de producción si se aprueba
       if (status === 'APROBADO' && order.status !== 'APROBADO') {
         try {
           const axios = require('axios');
           const factoryServiceURL = process.env.FACTORY_SERVICE_URL || 'http://localhost:3004';
-
-          // ✅ CORREGIDO: usar headers x-user-* para auth service-to-service
           const internalHeaders = buildInternalHeaders(req);
 
           console.log(`[INFO] Creando orden de producción para orden ${order.id}...`);
@@ -208,7 +211,6 @@ class OrderController {
 
           console.log(`[INFO] Orden de producción creada: ${productionId}`);
 
-          // Notificar a Factory
           try {
             await notificationClient.sendToRole(
               'FACTORY', 'ORDER_APPROVED',
