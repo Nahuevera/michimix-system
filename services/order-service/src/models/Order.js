@@ -12,6 +12,7 @@ class Order {
     customer_id, seller_id, items, subtotal, tax, shipping, total,
     notes, shipping_address, discount, include_tax, discount_type, discount_value,
     payment_method
+    // bolsa_caramelo viene dentro de cada item, no a nivel de orden
   }) {
     const connection = await pool.getConnection();
     
@@ -47,10 +48,17 @@ class Order {
         const itemId       = generateUUID();
         const itemSubtotal = item.quantity * item.unit_price;
 
+        // bolsa_caramelo: true/false para 4kg/8kg/16kg, null para el resto
+        const safeBolsaCaramelo = item.bolsa_caramelo !== undefined ? item.bolsa_caramelo : null;
+
         await connection.execute(
-          `INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, subtotal)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-          [itemId, orderId, item.product_id, parseInt(item.quantity), parseFloat(item.unit_price), parseFloat(itemSubtotal)]
+          `INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, subtotal, bolsa_caramelo)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            itemId, orderId, item.product_id,
+            parseInt(item.quantity), parseFloat(item.unit_price), parseFloat(itemSubtotal),
+            safeBolsaCaramelo
+          ]
         );
       }
 
@@ -79,7 +87,7 @@ class Order {
     if (!rows[0]) return null;
 
     const [items] = await pool.execute(
-      `SELECT oi.*, p.name as product_name, p.sku
+      `SELECT oi.*, p.name as product_name, p.sku, p.weight
        FROM order_items oi
        LEFT JOIN products p ON oi.product_id = p.id
        WHERE oi.order_id = ?`,
@@ -104,7 +112,7 @@ class Order {
     if (!rows[0]) return null;
 
     const [items] = await pool.execute(
-      `SELECT oi.*, p.name as product_name, p.sku
+      `SELECT oi.*, p.name as product_name, p.sku, p.weight
        FROM order_items oi
        LEFT JOIN products p ON oi.product_id = p.id
        WHERE oi.order_id = ?`,
@@ -132,7 +140,9 @@ class Order {
       `SELECT o.*, 
               c.name as customer_name, c.email as customer_email, c.phone as customer_phone,
               u.email as seller_email,
-              COUNT(DISTINCT oi.id) as item_count
+              COUNT(DISTINCT oi.id) as item_count,
+              MAX(CASE WHEN oi.bolsa_caramelo = 1 THEN 1 ELSE 0 END) as has_bolsa_caramelo,
+              MIN(CASE WHEN oi.bolsa_caramelo IS NOT NULL THEN 1 ELSE 0 END) as has_bolsa_eligible
        FROM orders o
        LEFT JOIN customers c ON o.customer_id = c.id
        LEFT JOIN users u ON o.seller_id = u.id
@@ -146,7 +156,7 @@ class Order {
 
     for (const row of rows) {
       const [items] = await pool.execute(
-        `SELECT oi.*, p.name as product_name, p.sku
+        `SELECT oi.*, p.name as product_name, p.sku, p.weight
          FROM order_items oi
          LEFT JOIN products p ON oi.product_id = p.id
          WHERE oi.order_id = ?`,

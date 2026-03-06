@@ -3,24 +3,64 @@ import {
   Play, CheckCircle, Eye, Clock, Factory, X, Zap,
   ChevronDown, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown,
   ChevronLeft, ChevronRight as ChevronRightIcon,
-  Calendar, Search, User, Package, AlertCircle
+  Calendar, Search, User, Package, AlertCircle,
+  Banknote, CreditCard, Building2
 } from 'lucide-react';
 import { factoryService, orderService } from '../../services/api';
 import { logger } from '../../utils/logger';
 
+// ─── Pago ─────────────────────────────────────────────────────
+const PAYMENT_CFG = {
+  EFECTIVO:      { label: 'Efectivo',      icon: Banknote,   bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
+  CHEQUE:        { label: 'Cheque',        icon: CreditCard, bg: 'bg-violet-50',  text: 'text-violet-700',  border: 'border-violet-200'  },
+  TRANSFERENCIA: { label: 'Transferencia', icon: Building2,  bg: 'bg-blue-50',    text: 'text-blue-700',    border: 'border-blue-200'    },
+};
+
+const PaymentBadge = ({ method }) => {
+  const cfg = PAYMENT_CFG[method];
+  if (!cfg) return null;
+  const Icon = cfg.icon;
+  return (
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${cfg.bg} ${cfg.text} ${cfg.border}`}>
+      <Icon size={11} />{cfg.label}
+    </span>
+  );
+};
+
+// ─── B.Caramelo ───────────────────────────────────────────────
+const BOLSA_WEIGHTS = ['4kg', '8kg', '16kg'];
+const isBolsaWeight = (w) =>
+  w && BOLSA_WEIGHTS.some(bw => w.toLowerCase().replace(/\s/g, '').includes(bw));
+
+function bolsaStatus(order) {
+  const items    = order.items || [];
+  const eligible = items.filter(i => isBolsaWeight(i.weight || i.product_weight));
+  if (!eligible.length) return null;
+  return eligible.some(i => i.bolsa_caramelo === true || i.bolsa_caramelo === 1) ? 'con' : 'sin';
+}
+
+const ItemBolsaBadge = ({ item }) => {
+  if (!isBolsaWeight(item.weight || item.product_weight)) return null;
+  return item.bolsa_caramelo === true || item.bolsa_caramelo === 1
+    ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200">🍬 B.Caramelo</span>
+    : <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500 border border-gray-200">Sin B.C.</span>;
+};
+
+// ─────────────────────────────────────────────────────────────
+
 const Production = () => {
-  const [approvedOrders, setApprovedOrders]     = useState([]);
-  const [productionOrders, setProductionOrders] = useState([]);
-  const [loading, setLoading]                   = useState(true);
-  const [filter, setFilter]                     = useState('approved');
+  const [approvedOrders, setApprovedOrders]         = useState([]);
+  const [productionOrders, setProductionOrders]     = useState([]);
+  const [loading, setLoading]                       = useState(true);
+  const [filter, setFilter]                         = useState('approved');
   const [selectedProduction, setSelectedProduction] = useState(null);
-  const [showDetailModal, setShowDetailModal]   = useState(false);
-  const [selectedOrder, setSelectedOrder]       = useState(null);
-  const [showOrderModal, setShowOrderModal]     = useState(false);
-  const [searchTerm, setSearchTerm]             = useState('');
-  const [expandedRow, setExpandedRow]           = useState(null);
-  const [toast, setToast]                       = useState(null);
-  const [confirmModal, setConfirmModal]         = useState(null);
+  const [showDetailModal, setShowDetailModal]       = useState(false);
+  const [selectedOrder, setSelectedOrder]           = useState(null);
+  const [showOrderModal, setShowOrderModal]         = useState(false);
+  const [searchTerm, setSearchTerm]                 = useState('');
+  const [expandedRow, setExpandedRow]               = useState(null);
+  const [toast, setToast]                           = useState(null);
+  const [confirmModal, setConfirmModal]             = useState(null);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
@@ -173,29 +213,27 @@ const Production = () => {
     processedData = [...processedData].sort((a, b) => {
       let aValue = a[sortConfig.key];
       let bValue = b[sortConfig.key];
-      if (sortConfig.key === 'total')      { aValue = parseFloat(aValue || 0); bValue = parseFloat(bValue || 0); }
+      if (sortConfig.key === 'total')           { aValue = parseFloat(aValue || 0); bValue = parseFloat(bValue || 0); }
       else if (sortConfig.key === 'created_at') { aValue = new Date(aValue); bValue = new Date(bValue); }
-      else if (typeof aValue === 'string') { aValue = aValue.toLowerCase(); bValue = bValue.toLowerCase(); }
+      else if (typeof aValue === 'string')      { aValue = aValue.toLowerCase(); bValue = bValue.toLowerCase(); }
       return aValue < bValue ? (sortConfig.direction === 'asc' ? -1 : 1)
            : aValue > bValue ? (sortConfig.direction === 'asc' ?  1 : -1) : 0;
     });
   }
 
-  const totalPages   = Math.ceil(processedData.length / itemsPerPage);
-  const startIndex   = (currentPage - 1) * itemsPerPage;
-  const currentData  = processedData.slice(startIndex, startIndex + itemsPerPage);
+  const totalPages  = Math.ceil(processedData.length / itemsPerPage);
+  const startIndex  = (currentPage - 1) * itemsPerPage;
+  const currentData = processedData.slice(startIndex, startIndex + itemsPerPage);
 
   const SortableHeader = ({ column, label, className = '' }) => {
     const isSorted = sortConfig.key === column;
     return (
-      <th
-        className={`px-6 py-4 text-xs font-bold text-gray-700 uppercase cursor-pointer hover:bg-gray-200 transition-colors ${className}`}
-        onClick={() => handleSort(column)}
-      >
+      <th className={`px-6 py-4 text-xs font-bold text-gray-700 uppercase cursor-pointer hover:bg-gray-200 transition-colors ${className}`}
+        onClick={() => handleSort(column)}>
         <div className="flex items-center space-x-2">
           <span>{label}</span>
           {isSorted
-            ? (sortConfig.direction === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />)
+            ? (sortConfig.direction === 'asc' ? <ArrowUp size={14} className="text-purple-500" /> : <ArrowDown size={14} className="text-purple-500" />)
             : <ArrowUpDown size={14} className="text-gray-400" />}
         </div>
       </th>
@@ -211,7 +249,7 @@ const Production = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-purple-50 to-gray-50">
+    <div className="min-h-screen bg-gray-50">
       {/* Toast */}
       {toast && (
         <div className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 sm:w-auto z-50 max-w-md ${
@@ -227,17 +265,13 @@ const Production = () => {
         </div>
       )}
 
-      {/* Modal de Confirmación */}
+      {/* Modal Confirmación */}
       {confirmModal && (
-        <div
-          className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
+        <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
           style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
-          onClick={() => setConfirmModal(null)}
-        >
-          <div
-            className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
+          onClick={() => setConfirmModal(null)}>
+          <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl"
+            onClick={e => e.stopPropagation()}>
             <div className="flex justify-center pt-3 sm:hidden"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
             <div className="p-6 text-center">
               <div className="flex justify-center mb-4">
@@ -248,16 +282,12 @@ const Production = () => {
               <h3 className="text-2xl font-bold text-gray-900 mb-3">{confirmModal.title}</h3>
               <p className="text-gray-600 mb-6">{confirmModal.message}</p>
               <div className="flex space-x-3">
-                <button
-                  onClick={() => setConfirmModal(null)}
-                  className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-all"
-                >
+                <button onClick={() => setConfirmModal(null)}
+                  className="flex-1 px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-all">
                   Cancelar
                 </button>
-                <button
-                  onClick={confirmModal.onConfirm}
-                  className={`flex-1 px-6 py-3 ${confirmModal.confirmColor} text-white rounded-xl font-semibold transition-all shadow-lg`}
-                >
+                <button onClick={confirmModal.onConfirm}
+                  className={`flex-1 px-6 py-3 ${confirmModal.confirmColor} text-white rounded-xl font-semibold transition-all shadow-lg`}>
                   {confirmModal.confirmText}
                 </button>
               </div>
@@ -280,53 +310,37 @@ const Production = () => {
           </p>
         </div>
 
-        {/* Filtros de búsqueda */}
+        {/* Búsqueda y fechas */}
         <div className="mb-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+            <input type="text" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
               placeholder="Buscar orden o cliente..."
-              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent shadow-sm transition-all"
-            />
+              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent shadow-sm transition-all" />
           </div>
           <div className="relative">
             <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent shadow-sm transition-all"
-            />
+            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)}
+              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent shadow-sm transition-all" />
           </div>
           <div className="relative">
             <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent shadow-sm transition-all"
-            />
+            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
+              className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent shadow-sm transition-all" />
           </div>
         </div>
 
-        {/* Botones de filtro — scroll horizontal mobile */}
+        {/* Botones filtro */}
         <div className="mb-6 overflow-x-auto pb-2">
           <div className="flex space-x-2 min-w-max">
             {filterButtons.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                onClick={() => setFilter(id)}
+              <button key={id} onClick={() => setFilter(id)}
                 className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl font-medium text-sm transition-all ${
                   filter === id
                     ? 'bg-gradient-to-r from-purple-500 to-purple-600 text-white shadow-lg'
                     : 'bg-white text-gray-700 border-2 border-gray-200 hover:border-purple-300'
-                }`}
-              >
-                <Icon size={16} />
-                <span>{label}</span>
+                }`}>
+                <Icon size={16} /><span>{label}</span>
               </button>
             ))}
           </div>
@@ -357,14 +371,16 @@ const Production = () => {
           <>
             <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full" style={{ minWidth: '700px' }}>
                   <thead className="bg-gradient-to-r from-gray-50 to-gray-100 border-b-2 border-gray-200">
                     <tr>
                       <th className="px-6 py-4 w-12" />
                       <SortableHeader column="order_number"  label="N° Orden" className="text-left" />
                       <SortableHeader column="customer_name" label="Cliente"  className="text-left" />
                       <SortableHeader column="created_at"    label="Fecha"   className="text-left" />
-                      {filter !== 'approved' && <th className="px-6 py-4 text-center text-xs font-bold text-gray-700 uppercase">Prioridad</th>}
+                      {filter !== 'approved' && (
+                        <th className="px-6 py-4 text-center text-xs font-bold text-gray-700 uppercase">Prioridad</th>
+                      )}
                       <th className="px-6 py-4 text-center text-xs font-bold text-gray-700 uppercase">Estado</th>
                       <th className="px-6 py-4 text-center text-xs font-bold text-gray-700 uppercase">Acciones</th>
                     </tr>
@@ -378,10 +394,8 @@ const Production = () => {
                         <>
                           <tr key={item.id} className="hover:bg-gray-50 transition-colors">
                             <td className="px-6 py-4">
-                              <button
-                                onClick={() => setExpandedRow(isExpanded ? null : item.id)}
-                                className="p-1 hover:bg-gray-200 rounded transition-colors"
-                              >
+                              <button onClick={() => setExpandedRow(isExpanded ? null : item.id)}
+                                className="p-1 hover:bg-gray-200 rounded transition-colors">
                                 {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
                               </button>
                             </td>
@@ -434,13 +448,12 @@ const Production = () => {
                           </tr>
 
                           {isExpanded && (
-                            <tr className="bg-gradient-to-r from-gray-50 to-purple-50">
+                            <tr key={`exp-${item.id}`} className="bg-gray-50">
                               <td colSpan={filter === 'approved' ? 6 : 7} className="px-6 py-6">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                   <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
                                     <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
-                                      <Package size={16} className="mr-2 text-purple-600" />
-                                      Información de la Orden
+                                      <Package size={16} className="mr-2 text-purple-600" />Información de la Orden
                                     </h4>
                                     <div className="space-y-2 text-sm">
                                       <div className="flex justify-between">
@@ -451,6 +464,12 @@ const Production = () => {
                                         <span className="font-semibold text-gray-600">Total:</span>
                                         <span className="font-bold">${parseFloat(item.total || 0).toLocaleString('es-AR')}</span>
                                       </div>
+                                      {item.payment_method && (
+                                        <div className="flex items-center justify-between pt-1">
+                                          <span className="font-semibold text-gray-600">Pago:</span>
+                                          <PaymentBadge method={item.payment_method} />
+                                        </div>
+                                      )}
                                       {item.notes && (
                                         <div className="pt-2 border-t">
                                           <span className="font-semibold text-gray-600">Notas:</span>
@@ -463,8 +482,7 @@ const Production = () => {
                                   {filter !== 'approved' ? (
                                     <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
                                       <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
-                                        <Clock size={16} className="mr-2 text-blue-600" />
-                                        Timeline de Producción
+                                        <Clock size={16} className="mr-2 text-blue-600" />Timeline de Producción
                                       </h4>
                                       <div className="space-y-3 text-sm">
                                         {item.started_at && (
@@ -494,16 +512,12 @@ const Production = () => {
                                     <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
                                       <h4 className="text-sm font-bold text-gray-700 mb-3">Acciones Rápidas</h4>
                                       <div className="space-y-2">
-                                        <button
-                                          onClick={() => handleCreateProduction(item.id, 'NORMAL')}
-                                          className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white rounded-lg font-medium transition-all shadow-md"
-                                        >
+                                        <button onClick={() => handleCreateProduction(item.id, 'NORMAL')}
+                                          className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white rounded-lg font-medium transition-all shadow-md">
                                           <Factory size={18} /><span>Crear Producción Normal</span>
                                         </button>
-                                        <button
-                                          onClick={() => handleCreateProduction(item.id, 'URGENT')}
-                                          className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-lg font-medium transition-all shadow-md"
-                                        >
+                                        <button onClick={() => handleCreateProduction(item.id, 'URGENT')}
+                                          className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-lg font-medium transition-all shadow-md">
                                           <Zap size={18} /><span>Crear Producción Urgente</span>
                                         </button>
                                       </div>
@@ -530,28 +544,25 @@ const Production = () => {
                   <span className="font-semibold">{processedData.length}</span>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"><ChevronLeft size={20} /></button>
+                  <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}
+                    className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"><ChevronLeft size={20} /></button>
                   <div className="flex space-x-1">
                     {[...Array(totalPages)].map((_, i) => {
                       const page = i + 1;
-                      if (page === 1 || page === totalPages || (page >= currentPage - 1 && page <= currentPage + 1)) {
-                        return (
-                          <button key={page} onClick={() => setCurrentPage(page)}
-                            className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                              currentPage === page
-                                ? 'bg-gradient-to-r from-purple-500 to-purple-600 text-white shadow-lg'
-                                : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-                            }`}>
-                            {page}
-                          </button>
-                        );
-                      } else if (page === currentPage - 2 || page === currentPage + 2) {
+                      if (page === 1 || page === totalPages || (page >= currentPage - 1 && page <= currentPage + 1))
+                        return <button key={page} onClick={() => setCurrentPage(page)}
+                          className={`px-4 py-2 rounded-lg font-medium transition-all ${
+                            currentPage === page
+                              ? 'bg-gradient-to-r from-purple-500 to-purple-600 text-white shadow-lg'
+                              : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                          }`}>{page}</button>;
+                      if (page === currentPage - 2 || page === currentPage + 2)
                         return <span key={page} className="px-2 text-gray-400">...</span>;
-                      }
                       return null;
                     })}
                   </div>
-                  <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"><ChevronRightIcon size={20} /></button>
+                  <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}
+                    className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"><ChevronRightIcon size={20} /></button>
                 </div>
               </div>
             )}
@@ -559,111 +570,145 @@ const Production = () => {
         )}
 
         {showDetailModal && selectedProduction && (
-          <ProductionDetailModal
-            production={selectedProduction}
-            onClose={() => { setShowDetailModal(false); setSelectedProduction(null); }}
-          />
+          <ProductionDetailModal production={selectedProduction}
+            onClose={() => { setShowDetailModal(false); setSelectedProduction(null); }} />
         )}
-
         {showOrderModal && selectedOrder && (
-          <OrderDetailModal
-            order={selectedOrder}
-            onClose={() => { setShowOrderModal(false); setSelectedOrder(null); }}
-          />
+          <OrderDetailModal order={selectedOrder}
+            onClose={() => { setShowOrderModal(false); setSelectedOrder(null); }} />
         )}
       </div>
     </div>
   );
 };
 
-/* ─────────────────────────────────────────
-   ORDER DETAIL MODAL
-───────────────────────────────────────── */
-const OrderDetailModal = ({ order, onClose }) => (
-  <div
-    className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
-    style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
-    onClick={onClose}
-  >
-    <div
-      className="bg-white w-full sm:max-w-4xl rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-hidden shadow-2xl"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="flex justify-center pt-3 sm:hidden"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
-      <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6 text-white">
-        <div className="flex justify-between items-start">
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-bold mb-1">{order.order_number}</h2>
-            <p className="text-blue-100 text-sm">
-              {new Date(order.created_at).toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-            </p>
-          </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition-colors"><X size={24} /></button>
-        </div>
-      </div>
+/* ── ORDER DETAIL MODAL — con Pago + B.Caramelo ─────────────── */
+const OrderDetailModal = ({ order, onClose }) => {
+  const pmCfg = PAYMENT_CFG[order.payment_method];
+  const bs    = bolsaStatus(order);
 
-      <div className="overflow-y-auto max-h-[calc(90vh-180px)] p-6">
-        <div className="mb-6 p-5 bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl border-2 border-blue-100">
-          <div className="flex items-start space-x-4">
-            <div className="flex-shrink-0 p-3 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg">
-              <User className="text-white" size={22} />
-            </div>
+  return (
+    <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
+      style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onClick={onClose}>
+      <div className="bg-white w-full sm:max-w-4xl rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col"
+        onClick={e => e.stopPropagation()}>
+
+        <div className="flex justify-center pt-3 sm:hidden flex-shrink-0">
+          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        </div>
+
+        {/* Header */}
+        <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6 text-white flex-shrink-0">
+          <div className="flex justify-between items-start">
             <div>
-              <h3 className="font-bold text-lg text-gray-900 mb-2">Información del Cliente</h3>
-              <p className="font-semibold text-gray-900">{order.customer_name}</p>
-              <p className="text-sm text-gray-600">{order.customer_email}</p>
-              {order.customer_phone && <p className="text-sm text-gray-600">{order.customer_phone}</p>}
+              <div className="flex items-center flex-wrap gap-2 mb-1">
+                <h2 className="text-2xl sm:text-3xl font-bold">{order.order_number}</h2>
+                {bs === 'con' && (
+                  <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-bold bg-amber-400/30 text-amber-100 border border-amber-300/40">
+                    🍬 Con B.C.
+                  </span>
+                )}
+              </div>
+              <p className="text-blue-100 text-sm">
+                {new Date(order.created_at).toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+              </p>
             </div>
+            <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition-colors"><X size={24} /></button>
           </div>
         </div>
 
-        <div className="mb-6">
-          <h3 className="font-bold text-lg mb-4 flex items-center space-x-2 text-gray-900">
-            <Package className="text-blue-500" size={20} />
-            <span>Items del Pedido ({order.items?.length || 0})</span>
-          </h3>
-          <div className="space-y-3">
-            {order.items?.map((item) => (
-              <div key={item.id} className="p-5 bg-white border-2 border-gray-200 rounded-xl hover:border-blue-300 transition-colors">
-                <div className="flex justify-between items-start">
-                  <div className="flex-1">
-                    <p className="font-semibold text-gray-900 text-lg mb-1">{item.product_name}</p>
-                    <p className="text-sm text-gray-500 font-mono">SKU: {item.sku}</p>
-                  </div>
-                  <div className="text-right ml-4">
-                    <p className="text-sm text-gray-600 mb-1">{item.quantity} × ${parseFloat(item.unit_price).toLocaleString('es-AR')}</p>
-                    <p className="text-xl font-bold text-blue-600">${parseFloat(item.subtotal).toLocaleString('es-AR')}</p>
-                  </div>
+        {/* Body */}
+        <div className="overflow-y-auto flex-1 p-6 space-y-5">
+
+          {/* Cliente */}
+          <div className="p-5 bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl border-2 border-blue-100">
+            <div className="flex items-start space-x-4">
+              <div className="flex-shrink-0 p-3 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg">
+                <User className="text-white" size={22} />
+              </div>
+              <div>
+                <h3 className="font-bold text-lg text-gray-900 mb-2">Información del Cliente</h3>
+                <p className="font-semibold text-gray-900">{order.customer_name}</p>
+                <p className="text-sm text-gray-600">{order.customer_email}</p>
+                {order.customer_phone && <p className="text-sm text-gray-600">{order.customer_phone}</p>}
+              </div>
+            </div>
+          </div>
+
+          {/* Pago */}
+          {pmCfg && (() => {
+            const PmIcon = pmCfg.icon;
+            return (
+              <div className={`p-4 rounded-xl border-2 flex items-center gap-4 ${pmCfg.bg} ${pmCfg.border}`}>
+                <div className="p-2.5 rounded-xl bg-white/60 flex-shrink-0">
+                  <PmIcon size={22} className={pmCfg.text} />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-gray-400 uppercase mb-0.5">Medio de Pago</p>
+                  <p className={`font-bold text-base ${pmCfg.text}`}>{pmCfg.label}</p>
                 </div>
               </div>
-            ))}
+            );
+          })()}
+
+          {/* Items */}
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-lg flex items-center space-x-2 text-gray-900">
+                <Package className="text-blue-500" size={20} />
+                <span>Items del Pedido ({order.items?.length || 0})</span>
+              </h3>
+              {bs !== null && (
+                bs === 'con'
+                  ? <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">🍬 Con B.Caramelo</span>
+                  : <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-500 border border-gray-200">Sin B.Caramelo</span>
+              )}
+            </div>
+            <div className="space-y-3">
+              {order.items?.map((item, idx) => (
+                <div key={item.id || idx} className="p-5 bg-white border-2 border-gray-200 rounded-xl hover:border-blue-300 transition-colors">
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1">
+                      <p className="font-semibold text-gray-900 text-lg mb-1">{item.product_name}</p>
+                      <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                        <p className="text-sm text-gray-500 font-mono">SKU: {item.sku}</p>
+                        <ItemBolsaBadge item={item} />
+                      </div>
+                    </div>
+                    <div className="text-right ml-4">
+                      <p className="text-sm text-gray-600 mb-1">{item.quantity} × ${parseFloat(item.unit_price).toLocaleString('es-AR')}</p>
+                      <p className="text-xl font-bold text-blue-600">${parseFloat(item.subtotal).toLocaleString('es-AR')}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Totales */}
+          <div className="p-6 bg-gradient-to-br from-gray-50 to-blue-50 rounded-2xl border-2 border-gray-200">
+            <div className="flex justify-between items-center text-lg mb-3">
+              <span className="font-semibold text-gray-700">Subtotal</span>
+              <span className="font-bold text-gray-900">${parseFloat(order.subtotal || order.total).toLocaleString('es-AR')}</span>
+            </div>
+            <div className="flex justify-between items-center text-2xl font-bold pt-3 border-t-2 border-gray-300">
+              <span className="text-gray-900">Total</span>
+              <span className="text-blue-600">${parseFloat(order.total).toLocaleString('es-AR')}</span>
+            </div>
           </div>
         </div>
 
-        <div className="p-6 bg-gradient-to-br from-gray-50 to-blue-50 rounded-2xl border-2 border-gray-200">
-          <div className="flex justify-between items-center text-lg mb-3">
-            <span className="font-semibold text-gray-700">Subtotal</span>
-            <span className="font-bold text-gray-900">${parseFloat(order.subtotal || order.total).toLocaleString('es-AR')}</span>
-          </div>
-          <div className="flex justify-between items-center text-2xl font-bold pt-3 border-t-2 border-gray-300">
-            <span className="text-gray-900">Total</span>
-            <span className="text-blue-600">${parseFloat(order.total).toLocaleString('es-AR')}</span>
-          </div>
+        <div className="p-6 border-t-2 border-gray-100 bg-gray-50 flex justify-end flex-shrink-0">
+          <button onClick={onClose} className="px-6 py-3 bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-800 text-white rounded-xl font-semibold shadow-lg transition-all">
+            Cerrar
+          </button>
         </div>
-      </div>
-
-      <div className="p-6 border-t-2 border-gray-100 bg-gray-50 flex justify-end">
-        <button onClick={onClose} className="px-6 py-3 bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-800 text-white rounded-xl font-semibold shadow-lg transition-all">
-          Cerrar
-        </button>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
-/* ─────────────────────────────────────────
-   PRODUCTION DETAIL MODAL
-───────────────────────────────────────── */
+/* ── PRODUCTION DETAIL MODAL ─────────────────────────────────── */
 const ProductionDetailModal = ({ production, onClose }) => {
   const [logs, setLogs]               = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(true);
@@ -676,17 +721,12 @@ const ProductionDetailModal = ({ production, onClose }) => {
   }, [production.id]);
 
   return (
-    <div
-      className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
-      style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
-      onClick={onClose}
-    >
-      <div
-        className="bg-white w-full sm:max-w-4xl rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-hidden shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex justify-center pt-3 sm:hidden"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
-        <div className="bg-gradient-to-r from-purple-500 to-purple-600 p-6 text-white">
+    <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
+      style={{ backgroundColor: 'rgba(0,0,0,0.4)' }} onClick={onClose}>
+      <div className="bg-white w-full sm:max-w-4xl rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col"
+        onClick={e => e.stopPropagation()}>
+        <div className="flex justify-center pt-3 sm:hidden flex-shrink-0"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
+        <div className="bg-gradient-to-r from-purple-500 to-purple-600 p-6 text-white flex-shrink-0">
           <div className="flex justify-between items-start">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold mb-1">{production.order_number}</h2>
@@ -696,11 +736,10 @@ const ProductionDetailModal = ({ production, onClose }) => {
           </div>
         </div>
 
-        <div className="overflow-y-auto max-h-[calc(90vh-180px)] p-6">
+        <div className="overflow-y-auto flex-1 p-6">
           <div className="mb-6">
             <h3 className="font-bold text-lg mb-4 text-gray-900 flex items-center space-x-2">
-              <Package className="text-purple-600" size={20} />
-              <span>Items de Producción</span>
+              <Package className="text-purple-600" size={20} /><span>Items de Producción</span>
             </h3>
             <div className="space-y-3">
               {production.items?.map((item) => (
@@ -725,8 +764,7 @@ const ProductionDetailModal = ({ production, onClose }) => {
 
           <div>
             <h3 className="font-bold text-lg mb-4 text-gray-900 flex items-center space-x-2">
-              <Clock className="text-blue-600" size={20} />
-              <span>Historial de Actividad</span>
+              <Clock className="text-blue-600" size={20} /><span>Historial de Actividad</span>
             </h3>
             {loadingLogs ? (
               <div className="text-center py-8">
@@ -755,7 +793,7 @@ const ProductionDetailModal = ({ production, onClose }) => {
           </div>
         </div>
 
-        <div className="p-6 border-t-2 border-gray-100 bg-gray-50 flex justify-end">
+        <div className="p-6 border-t-2 border-gray-100 bg-gray-50 flex justify-end flex-shrink-0">
           <button onClick={onClose} className="px-6 py-3 bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-800 text-white rounded-xl font-semibold shadow-lg transition-all">
             Cerrar
           </button>

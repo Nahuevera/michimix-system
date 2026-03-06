@@ -9,12 +9,16 @@ import { orderService, inventoryService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
 
-// ─── Constante de medios de pago ─────────────────────────────────────────────
 const PAYMENT_METHODS = [
-  { value: 'EFECTIVO',      label: 'Efectivo',      icon: Banknote,  color: 'from-emerald-500 to-emerald-600', light: 'bg-emerald-50 border-emerald-300 text-emerald-700' },
-  { value: 'CHEQUE',        label: 'Cheque',         icon: CreditCard, color: 'from-violet-500 to-violet-600',  light: 'bg-violet-50 border-violet-300 text-violet-700'   },
-  { value: 'TRANSFERENCIA', label: 'Transferencia',  icon: Building2,  color: 'from-blue-500 to-blue-600',      light: 'bg-blue-50 border-blue-300 text-blue-700'         },
+  { value: 'EFECTIVO',      label: 'Efectivo',     icon: Banknote,   color: 'from-emerald-500 to-emerald-600', light: 'bg-emerald-50 border-emerald-300 text-emerald-700' },
+  { value: 'CHEQUE',        label: 'Cheque',        icon: CreditCard, color: 'from-violet-500 to-violet-600',  light: 'bg-violet-50 border-violet-300 text-violet-700'   },
+  { value: 'TRANSFERENCIA', label: 'Transferencia', icon: Building2,  color: 'from-blue-500 to-blue-600',      light: 'bg-blue-50 border-blue-300 text-blue-700'         },
 ];
+
+// Pesos que habilitan B.Caramelo
+const BOLSA_CARAMELO_WEIGHTS = ['4kg', '8kg', '16kg', '4 kg', '8 kg', '16 kg', '4KG', '8KG', '16KG'];
+const needsBolsaCaramelo = (item) =>
+  item.weight && BOLSA_CARAMELO_WEIGHTS.some(w => item.weight.toLowerCase().includes(w.toLowerCase().replace(' ','')));
 
 const NewOrder = () => {
   const navigate = useNavigate();
@@ -35,24 +39,29 @@ const NewOrder = () => {
   const [customerErrors, setCustomerErrors] = useState({});
 
   const [orderData, setOrderData] = useState({
-    customer:           null,
-    items:              [],
-    notes:              '',
-    shipping_address:   '',
-    customer_type:      'TIENDA',
-    include_tax:        false,
-    apply_discount:     false,
+    customer:            null,
+    items:               [],
+    notes:               '',
+    shipping_address:    '',
+    customer_type:       'TIENDA',
+    include_tax:         false,
+    apply_discount:      false,
     discount_percentage: 0,
-    payment_method:     'EFECTIVO',   // ✅ NUEVO — requerido
+    payment_method:      'EFECTIVO',
   });
 
-  const [validation, setValidation] = useState({ hasCustomer: false, hasItems: false, isValid: false });
+  const [validation, setValidation] = useState({ hasCustomer: false, hasItems: false, bolsaCarameloComplete: true, isValid: false });
 
   useEffect(() => { loadCustomers(); loadProducts(); }, []);
+
   useEffect(() => {
     const hasCustomer = !!orderData.customer;
     const hasItems    = orderData.items.length > 0;
-    setValidation({ hasCustomer, hasItems, isValid: hasCustomer && hasItems });
+    // B.Caramelo: todos los ítems elegibles deben tener SI o NO (no null)
+    const bolsaCarameloComplete = orderData.items
+      .filter(i => needsBolsaCaramelo(i))
+      .every(i => i.bolsa_caramelo !== null && i.bolsa_caramelo !== undefined);
+    setValidation({ hasCustomer, hasItems, bolsaCarameloComplete, isValid: hasCustomer && hasItems && bolsaCarameloComplete });
   }, [orderData.customer, orderData.items]);
 
   const showToast = (msg, type = 'success') => {
@@ -122,15 +131,14 @@ const NewOrder = () => {
     } else {
       const pf = orderData.customer_type === 'DISTRIBUIDOR' ? 'price_distributor'
                : orderData.customer_type === 'PETSHOP'      ? 'price_petshop' : 'price_retail';
-      setOrderData({
-        ...orderData,
-        items: [...orderData.items, {
-          product_id: product.id, sku: product.sku, name: product.name,
-          product_line: product.product_line, weight: product.weight,
-          quantity: 1, unit_price: parseFloat(product[pf] || product.price),
-          stock_available: product.stock
-        }]
-      });
+      const newItem = {
+        product_id: product.id, sku: product.sku, name: product.name,
+        product_line: product.product_line, weight: product.weight,
+        quantity: 1, unit_price: parseFloat(product[pf] || product.price),
+        stock_available: product.stock,
+        bolsa_caramelo: null,   // ← null = sin seleccionar aún
+      };
+      setOrderData({ ...orderData, items: [...orderData.items, newItem] });
     }
     setShowProductModal(false);
     setSearchProduct('');
@@ -146,6 +154,10 @@ const NewOrder = () => {
     setOrderData({ ...orderData, items: orderData.items.map(i => i.product_id === productId ? { ...i, quantity: qty } : i) });
   };
 
+  const handleSetBolsaCaramelo = (productId, value) => {
+    setOrderData({ ...orderData, items: orderData.items.map(i => i.product_id === productId ? { ...i, bolsa_caramelo: value } : i) });
+  };
+
   const handleRemoveItem = (id) =>
     setOrderData({ ...orderData, items: orderData.items.filter(i => i.product_id !== id) });
 
@@ -156,25 +168,36 @@ const NewOrder = () => {
   const calcTotal         = () => calcAfterDiscount() + calcTax();
   const fmtAR             = (n) => n.toLocaleString('es-AR', { minimumFractionDigits: 2 });
 
-  const handleSubmit = () => { if (validation.isValid) setShowConfirmModal(true); };
+  const handleSubmit = () => {
+    if (!validation.bolsaCarameloComplete) {
+      showToast('Indicá B.Caramelo (Sí/No) en todos los productos que aplican', 'error');
+      return;
+    }
+    if (validation.isValid) setShowConfirmModal(true);
+  };
 
   const confirmSubmit = async () => {
     try {
       setLoading(true);
       setShowConfirmModal(false);
       await orderService.createOrder({
-        customer_id:        orderData.customer.id,
-        items:              orderData.items.map(i => ({ product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price })),
-        notes:              orderData.notes,
-        shipping_address:   orderData.shipping_address || orderData.customer.address,
-        subtotal:           calcSubtotal(),
-        discount:           calcDiscount(),
-        tax:                calcTax(),
-        total:              calcTotal(),
-        include_tax:        orderData.include_tax,
-        apply_discount:     orderData.apply_discount,
+        customer_id:         orderData.customer.id,
+        items:               orderData.items.map(i => ({
+          product_id:     i.product_id,
+          quantity:       i.quantity,
+          unit_price:     i.unit_price,
+          bolsa_caramelo: needsBolsaCaramelo(i) ? i.bolsa_caramelo : null,
+        })),
+        notes:               orderData.notes,
+        shipping_address:    orderData.shipping_address || orderData.customer.address,
+        subtotal:            calcSubtotal(),
+        discount:            calcDiscount(),
+        tax:                 calcTax(),
+        total:               calcTotal(),
+        include_tax:         orderData.include_tax,
+        apply_discount:      orderData.apply_discount,
         discount_percentage: orderData.discount_percentage,
-        payment_method:     orderData.payment_method,  // ✅ NUEVO
+        payment_method:      orderData.payment_method,
       });
       showToast('Orden creada exitosamente', 'success');
       setTimeout(() => navigate('/seller/orders'), 1000);
@@ -200,8 +223,9 @@ const NewOrder = () => {
   );
 
   const selectedPayment = PAYMENT_METHODS.find(m => m.value === orderData.payment_method) || PAYMENT_METHODS[0];
+  const itemsWithBolsa  = orderData.items.filter(i => needsBolsaCaramelo(i));
+  const bolsaPending    = itemsWithBolsa.filter(i => i.bolsa_caramelo === null || i.bolsa_caramelo === undefined);
 
-  /* ─────────────────────────────────────────────────── */
   return (
     <div className="min-h-screen bg-gray-50 pb-32 sm:pb-0">
       {/* Toast */}
@@ -217,7 +241,7 @@ const NewOrder = () => {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
 
-        {/* ── Page header ── */}
+        {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <button onClick={() => navigate('/seller')}
@@ -231,8 +255,9 @@ const NewOrder = () => {
           </div>
           <div className="hidden md:flex items-center gap-2 bg-white border border-gray-200 px-4 py-2 rounded-xl shadow-sm text-sm">
             {[
-              { ok: validation.hasCustomer, label: 'Cliente'   },
-              { ok: validation.hasItems,    label: 'Productos' },
+              { ok: validation.hasCustomer,           label: 'Cliente'    },
+              { ok: validation.hasItems,               label: 'Productos'  },
+              { ok: validation.bolsaCarameloComplete,  label: 'B.Caramelo' },
             ].map((s, i) => (
               <div key={i} className="flex items-center gap-1.5">
                 {i > 0 && <div className="w-6 h-px bg-gray-300 mx-1" />}
@@ -245,9 +270,7 @@ const NewOrder = () => {
           </div>
         </div>
 
-        {/* ── Layout ── */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* Left col */}
           <div className="lg:col-span-2 space-y-5">
 
             {/* ① Cliente */}
@@ -275,7 +298,6 @@ const NewOrder = () => {
                       <X size={16} className="text-blue-600" />
                     </button>
                   </div>
-
                   <div className="mt-4 pt-4 border-t border-blue-200">
                     <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Tipo de Cliente</label>
                     <select value={orderData.customer_type}
@@ -286,7 +308,6 @@ const NewOrder = () => {
                       <option value="TIENDA">🏪 Tienda</option>
                     </select>
                   </div>
-
                   <button onClick={() => setShowCustomerModal(true)}
                     className="mt-3 w-full py-2 bg-white text-blue-600 border border-blue-300 rounded-xl text-sm font-semibold hover:bg-blue-50 transition-all">
                     Cambiar Cliente
@@ -335,47 +356,99 @@ const NewOrder = () => {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {orderData.items.map((item) => (
-                    <div key={item.product_id} className="p-4 bg-gray-50 rounded-xl border border-gray-200 hover:border-gray-300 transition-colors">
-                      <div className="flex items-start justify-between gap-2 mb-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-gray-900 text-sm">{item.name}</p>
-                          <div className="flex items-center flex-wrap gap-1.5 mt-1">
-                            <span className="text-xs text-gray-400 font-mono">{item.sku}</span>
-                            {item.product_line && <span className="px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded">{item.product_line}</span>}
+                  {orderData.items.map((item) => {
+                    const showBolsa = needsBolsaCaramelo(item);
+                    const bolsaPendingItem = showBolsa && (item.bolsa_caramelo === null || item.bolsa_caramelo === undefined);
+                    return (
+                      <div key={item.product_id} className={`p-4 rounded-xl border transition-colors ${bolsaPendingItem ? 'bg-amber-50 border-amber-300' : 'bg-gray-50 border-gray-200 hover:border-gray-300'}`}>
+                        <div className="flex items-start justify-between gap-2 mb-3">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-gray-900 text-sm">{item.name}</p>
+                            <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                              <span className="text-xs text-gray-400 font-mono">{item.sku}</span>
+                              {item.product_line && <span className="px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded">{item.product_line}</span>}
+                              {item.weight && <span className="px-1.5 py-0.5 bg-gray-100 text-gray-600 text-[10px] rounded">{item.weight}</span>}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <span className="text-sm font-bold text-gray-700">${item.unit_price.toLocaleString('es-AR')}</span>
+                            <button onClick={() => handleRemoveItem(item.product_id)}
+                              className="p-1.5 hover:bg-red-100 rounded-lg transition-colors">
+                              <Trash2 size={15} className="text-red-500" />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                          <span className="text-sm font-bold text-gray-700">${item.unit_price.toLocaleString('es-AR')}</span>
-                          <button onClick={() => handleRemoveItem(item.product_id)}
-                            className="p-1.5 hover:bg-red-100 rounded-lg transition-colors">
-                            <Trash2 size={15} className="text-red-500" />
-                          </button>
-                        </div>
-                      </div>
 
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <button onClick={() => handleUpdateQuantity(item.product_id, item.quantity - 1)} disabled={item.quantity <= 1}
-                            className="w-8 h-8 flex items-center justify-center bg-white border-2 border-gray-200 rounded-lg hover:border-blue-400 disabled:opacity-40 transition-colors">
-                            <Minus size={13} />
-                          </button>
-                          <input type="number" value={item.quantity}
-                            onChange={e => handleUpdateQuantity(item.product_id, parseInt(e.target.value)||1)}
-                            className="w-14 text-center border-2 border-gray-200 rounded-lg py-1.5 text-sm font-bold focus:outline-none focus:border-blue-400" min="1" max={item.stock_available} />
-                          <button onClick={() => handleUpdateQuantity(item.product_id, item.quantity + 1)} disabled={item.quantity >= item.stock_available}
-                            className="w-8 h-8 flex items-center justify-center bg-white border-2 border-gray-200 rounded-lg hover:border-blue-400 disabled:opacity-40 transition-colors">
-                            <Plus size={13} />
-                          </button>
-                          <span className="text-xs text-gray-400">/ {item.stock_available}</span>
+                        <div className="flex items-center justify-between gap-3 mb-3">
+                          <div className="flex items-center gap-2">
+                            <button onClick={() => handleUpdateQuantity(item.product_id, item.quantity - 1)} disabled={item.quantity <= 1}
+                              className="w-8 h-8 flex items-center justify-center bg-white border-2 border-gray-200 rounded-lg hover:border-blue-400 disabled:opacity-40 transition-colors">
+                              <Minus size={13} />
+                            </button>
+                            <input type="number" value={item.quantity}
+                              onChange={e => handleUpdateQuantity(item.product_id, parseInt(e.target.value)||1)}
+                              className="w-14 text-center border-2 border-gray-200 rounded-lg py-1.5 text-sm font-bold focus:outline-none focus:border-blue-400" min="1" max={item.stock_available} />
+                            <button onClick={() => handleUpdateQuantity(item.product_id, item.quantity + 1)} disabled={item.quantity >= item.stock_available}
+                              className="w-8 h-8 flex items-center justify-center bg-white border-2 border-gray-200 rounded-lg hover:border-blue-400 disabled:opacity-40 transition-colors">
+                              <Plus size={13} />
+                            </button>
+                            <span className="text-xs text-gray-400">/ {item.stock_available}</span>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-xs text-gray-400">Subtotal</p>
+                            <p className="text-base font-bold text-gray-900">${(item.quantity * item.unit_price).toLocaleString('es-AR')}</p>
+                          </div>
                         </div>
-                        <div className="text-right">
-                          <p className="text-xs text-gray-400">Subtotal</p>
-                          <p className="text-base font-bold text-gray-900">${(item.quantity * item.unit_price).toLocaleString('es-AR')}</p>
-                        </div>
+
+                        {/* ── B.Caramelo toggle ── */}
+                        {showBolsa && (
+                          <div className={`pt-3 border-t ${bolsaPendingItem ? 'border-amber-200' : 'border-gray-200'}`}>
+                            <div className="flex items-center justify-between gap-3">
+                              <div>
+                                <p className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
+                                  🍬 B.Caramelo
+                                  {bolsaPendingItem && <span className="text-[10px] font-bold text-amber-600 bg-amber-100 px-1.5 py-0.5 rounded-full">Requerido</span>}
+                                </p>
+                                <p className="text-[10px] text-gray-400 mt-0.5">¿Agrupar bolsas de {item.weight}?</p>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() => handleSetBolsaCaramelo(item.product_id, false)}
+                                  className={`px-4 py-2 rounded-xl text-xs font-bold border-2 transition-all ${
+                                    item.bolsa_caramelo === false
+                                      ? 'bg-gray-700 border-gray-700 text-white shadow-md'
+                                      : 'bg-white border-gray-200 text-gray-400 hover:border-gray-400'
+                                  }`}
+                                >
+                                  No
+                                </button>
+                                <button
+                                  onClick={() => handleSetBolsaCaramelo(item.product_id, true)}
+                                  className={`px-4 py-2 rounded-xl text-xs font-bold border-2 transition-all ${
+                                    item.bolsa_caramelo === true
+                                      ? 'bg-amber-500 border-amber-500 text-white shadow-md'
+                                      : 'bg-white border-gray-200 text-gray-400 hover:border-amber-400'
+                                  }`}
+                                >
+                                  🍬 Sí
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
+                    );
+                  })}
+
+                  {/* Alerta global si faltan B.Caramelo */}
+                  {bolsaPending.length > 0 && (
+                    <div className="flex items-start gap-2.5 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                      <AlertCircle size={16} className="text-amber-500 mt-0.5 flex-shrink-0" />
+                      <p className="text-xs text-amber-700 font-semibold">
+                        Indicá B.Caramelo en {bolsaPending.length} producto{bolsaPending.length > 1 ? 's' : ''} antes de continuar
+                      </p>
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
             </section>
@@ -404,7 +477,7 @@ const NewOrder = () => {
             </section>
           </div>
 
-          {/* ── Right col: Summary ── */}
+          {/* Right col: Resumen */}
           <div className="lg:col-span-1">
             <div className="bg-white rounded-2xl shadow-md border-2 border-gray-100 p-5 lg:sticky lg:top-6">
               <div className="flex items-center justify-between mb-5 pb-4 border-b border-gray-100">
@@ -467,7 +540,7 @@ const NewOrder = () => {
                   <span className="text-xs font-bold text-gray-600">${fmtAR(calcTax())}</span>
                 </div>
 
-                {/* ✅ NUEVO: Medio de pago */}
+                {/* Medio de pago */}
                 <div className="pt-1">
                   <label className="block text-xs font-bold text-gray-500 uppercase mb-2">Medio de Pago</label>
                   <div className="grid grid-cols-3 gap-2">
@@ -475,16 +548,13 @@ const NewOrder = () => {
                       const Icon     = method.icon;
                       const selected = orderData.payment_method === method.value;
                       return (
-                        <button
-                          key={method.value}
-                          type="button"
+                        <button key={method.value} type="button"
                           onClick={() => setOrderData({ ...orderData, payment_method: method.value })}
                           className={`flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl border-2 text-xs font-bold transition-all ${
                             selected
                               ? `bg-gradient-to-br ${method.color} text-white border-transparent shadow-lg scale-105`
                               : 'bg-white border-gray-200 text-gray-500 hover:border-gray-300 hover:shadow-sm'
-                          }`}
-                        >
+                          }`}>
                           <Icon size={18} />
                           <span className="leading-tight text-center">{method.label}</span>
                         </button>
@@ -493,6 +563,32 @@ const NewOrder = () => {
                   </div>
                 </div>
 
+                {/* B.Caramelo resumen en sidebar */}
+                {itemsWithBolsa.length > 0 && (
+                  <div className={`p-3 rounded-xl border ${bolsaPending.length > 0 ? 'bg-amber-50 border-amber-200' : 'bg-amber-50/50 border-amber-100'}`}>
+                    <p className="text-xs font-bold text-gray-700 mb-2 flex items-center gap-1.5">
+                      🍬 B.Caramelo
+                      {bolsaPending.length > 0
+                        ? <span className="text-[10px] text-amber-600 bg-amber-100 px-1.5 py-0.5 rounded-full font-bold">{bolsaPending.length} pendiente{bolsaPending.length > 1 ? 's' : ''}</span>
+                        : <span className="text-[10px] text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded-full font-bold">✓ Completo</span>
+                      }
+                    </p>
+                    <div className="space-y-1">
+                      {itemsWithBolsa.map(item => (
+                        <div key={item.product_id} className="flex items-center justify-between text-xs">
+                          <span className="text-gray-600 truncate flex-1 mr-2">{item.weight} · {item.name.split(' ').slice(0,3).join(' ')}</span>
+                          {item.bolsa_caramelo === null || item.bolsa_caramelo === undefined
+                            ? <span className="text-amber-500 font-bold">—</span>
+                            : item.bolsa_caramelo
+                              ? <span className="text-amber-600 font-bold bg-amber-100 px-2 py-0.5 rounded-full">Sí</span>
+                              : <span className="text-gray-500 font-bold bg-gray-100 px-2 py-0.5 rounded-full">No</span>
+                          }
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="pt-3 border-t-2 border-gray-100">
                   <div className="flex justify-between items-center">
                     <span className="text-base font-bold text-gray-900">Total</span>
@@ -500,7 +596,6 @@ const NewOrder = () => {
                   </div>
                 </div>
 
-                {/* Meta info */}
                 <div className="text-xs text-gray-400 space-y-0.5 pt-1">
                   <p>• {orderData.items.length} producto{orderData.items.length !== 1 ? 's' : ''}, {orderData.items.reduce((s,i)=>s+i.quantity,0)} u.</p>
                   <p>• {orderData.customer_type.toLowerCase()} · {orderData.include_tax ? 'con' : 'sin'} IVA</p>
@@ -529,8 +624,9 @@ const NewOrder = () => {
                     <div>
                       <p className="text-xs font-bold text-amber-800 mb-1">Requisitos pendientes</p>
                       <ul className="text-xs text-amber-700 space-y-0.5">
-                        {!validation.hasCustomer && <li>• Seleccionar cliente</li>}
-                        {!validation.hasItems    && <li>• Agregar productos</li>}
+                        {!validation.hasCustomer            && <li>• Seleccionar cliente</li>}
+                        {!validation.hasItems               && <li>• Agregar productos</li>}
+                        {!validation.bolsaCarameloComplete  && <li>• Indicar B.Caramelo en productos que aplican</li>}
                       </ul>
                     </div>
                   </div>
@@ -541,12 +637,11 @@ const NewOrder = () => {
         </div>
       </div>
 
-      {/* ── Mobile sticky footer ── */}
+      {/* Mobile sticky footer */}
       <div className="fixed bottom-0 left-0 right-0 z-40 sm:hidden bg-white border-t border-gray-200 px-4 py-3 shadow-2xl">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <span className="text-xs text-gray-500">{orderData.items.length} prod.</span>
-            {/* Mini selector de pago en footer mobile */}
             <div className="flex items-center gap-1">
               {PAYMENT_METHODS.map(m => {
                 const MIcon = m.icon;
@@ -561,6 +656,11 @@ const NewOrder = () => {
                 );
               })}
             </div>
+            {bolsaPending.length > 0 && (
+              <span className="text-[10px] font-bold text-amber-600 bg-amber-100 px-1.5 py-0.5 rounded-full">
+                🍬 {bolsaPending.length} pend.
+              </span>
+            )}
           </div>
           <span className="text-lg font-bold text-emerald-600">${fmtAR(calcTotal())}</span>
         </div>
@@ -570,13 +670,11 @@ const NewOrder = () => {
         </button>
       </div>
 
-      {/* ── Modal: Seleccionar Cliente ── */}
+      {/* Modal: Seleccionar Cliente */}
       {showCustomerModal && (
         <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
-          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}
-          onClick={() => { setShowCustomerModal(false); setSearchCustomer(''); }}>
-          <div className="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl max-h-[88vh] overflow-hidden shadow-2xl flex flex-col"
-            onClick={e => e.stopPropagation()}>
+          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }} onClick={() => { setShowCustomerModal(false); setSearchCustomer(''); }}>
+          <div className="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl max-h-[88vh] overflow-hidden shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
             <div className="flex justify-center pt-3 sm:hidden flex-shrink-0"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
             <div className="px-6 pt-4 pb-5 bg-gradient-to-r from-blue-500 to-violet-600 flex-shrink-0">
               <div className="flex justify-between items-start mb-4">
@@ -584,14 +682,12 @@ const NewOrder = () => {
                   <h3 className="text-xl font-bold text-white">Seleccionar Cliente</h3>
                   <p className="text-xs text-white/70 mt-0.5">Elige un cliente o crea uno nuevo</p>
                 </div>
-                <button onClick={() => { setShowCustomerModal(false); setSearchCustomer(''); }}
-                  className="p-2 hover:bg-white/20 rounded-lg"><X size={22} className="text-white" /></button>
+                <button onClick={() => { setShowCustomerModal(false); setSearchCustomer(''); }} className="p-2 hover:bg-white/20 rounded-lg"><X size={22} className="text-white" /></button>
               </div>
               <div className="flex gap-2">
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50" size={17} />
-                  <input type="text" value={searchCustomer} onChange={e => setSearchCustomer(e.target.value)}
-                    placeholder="Buscar cliente..." autoFocus
+                  <input type="text" value={searchCustomer} onChange={e => setSearchCustomer(e.target.value)} placeholder="Buscar cliente..." autoFocus
                     className="w-full pl-10 pr-4 py-2.5 bg-white/15 border border-white/25 text-white placeholder-white/50 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-white/40" />
                 </div>
                 <button onClick={handleOpenCreateCustomer}
@@ -605,10 +701,7 @@ const NewOrder = () => {
                 <div className="text-center py-12">
                   <User className="mx-auto text-gray-200 mb-3" size={40} />
                   <p className="text-gray-500 font-medium text-sm mb-3">Sin resultados</p>
-                  <button onClick={handleOpenCreateCustomer}
-                    className="px-5 py-2.5 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl text-sm font-bold shadow-lg">
-                    Crear Nuevo Cliente
-                  </button>
+                  <button onClick={handleOpenCreateCustomer} className="px-5 py-2.5 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl text-sm font-bold shadow-lg">Crear Nuevo Cliente</button>
                 </div>
               ) : filteredCustomers.map(c => (
                 <button key={c.id} onClick={() => handleSelectCustomer(c)}
@@ -625,86 +718,66 @@ const NewOrder = () => {
         </div>
       )}
 
-      {/* ── Modal: Crear Cliente ── */}
+      {/* Modal: Crear Cliente */}
       {showCreateCustomerModal && (
         <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
-          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}
-          onClick={() => { setShowCreateCustomerModal(false); setCustomerErrors({}); }}>
-          <div className="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl max-h-[93vh] overflow-hidden shadow-2xl flex flex-col"
-            onClick={e => e.stopPropagation()}>
+          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }} onClick={() => { setShowCreateCustomerModal(false); setCustomerErrors({}); }}>
+          <div className="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl max-h-[93vh] overflow-hidden shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
             <div className="flex justify-center pt-3 sm:hidden flex-shrink-0"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
             <div className="px-6 py-5 bg-gradient-to-r from-emerald-500 to-emerald-600 flex-shrink-0 flex items-start justify-between">
               <div>
                 <h3 className="text-xl font-bold text-white flex items-center gap-2"><UserPlus size={22} />Nuevo Cliente</h3>
                 <p className="text-xs text-white/70 mt-0.5">Completá los datos del cliente</p>
               </div>
-              <button onClick={() => { setShowCreateCustomerModal(false); setCustomerErrors({}); }}
-                className="p-2 hover:bg-white/20 rounded-lg"><X size={22} className="text-white" /></button>
+              <button onClick={() => { setShowCreateCustomerModal(false); setCustomerErrors({}); }} className="p-2 hover:bg-white/20 rounded-lg"><X size={22} className="text-white" /></button>
             </div>
-
             <form onSubmit={handleCreateCustomer} className="overflow-y-auto flex-1 p-5 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Nombre <span className="text-red-500">*</span></label>
-                  <input type="text" value={newCustomerData.name}
-                    onChange={e => setNewCustomerData({...newCustomerData, name: e.target.value})}
+                  <input type="text" value={newCustomerData.name} onChange={e => setNewCustomerData({...newCustomerData, name: e.target.value})}
                     className={`w-full px-4 py-3 border-2 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 ${customerErrors.name ? 'border-red-400' : 'border-gray-200'}`}
                     placeholder="Nombre completo" />
                   {customerErrors.name && <p className="text-xs text-red-500 mt-1">{customerErrors.name}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Teléfono</label>
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
-                    <input type="tel" value={newCustomerData.phone}
-                      onChange={e => setNewCustomerData({...newCustomerData, phone: e.target.value})}
-                      className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                      placeholder="1234567890" />
-                  </div>
+                  <div className="relative"><Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
+                    <input type="tel" value={newCustomerData.phone} onChange={e => setNewCustomerData({...newCustomerData, phone: e.target.value})}
+                      className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" placeholder="1234567890" /></div>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Email</label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
-                    <input type="email" value={newCustomerData.email}
-                      onChange={e => setNewCustomerData({...newCustomerData, email: e.target.value})}
+                  <div className="relative"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
+                    <input type="email" value={newCustomerData.email} onChange={e => setNewCustomerData({...newCustomerData, email: e.target.value})}
                       className={`w-full pl-10 pr-4 py-3 border-2 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 ${customerErrors.email ? 'border-red-400' : 'border-gray-200'}`}
-                      placeholder="cliente@example.com" />
-                  </div>
+                      placeholder="cliente@example.com" /></div>
                   {customerErrors.email && <p className="text-xs text-red-500 mt-1">{customerErrors.email}</p>}
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Dirección</label>
-                  <AddressAutocomplete
-                    value={newCustomerData.address}
-                    onChange={v => setNewCustomerData({...newCustomerData, address: v})}
+                  <AddressAutocomplete value={newCustomerData.address} onChange={v => setNewCustomerData({...newCustomerData, address: v})}
                     onAddressSelect={ad => setNewCustomerData({...newCustomerData, address: ad.formatted_address, city: ad.city, province: ad.province, postal_code: ad.postal_code})}
-                    placeholder="Ej: Av. Corrientes 1234, CABA"
-                  />
+                    placeholder="Ej: Av. Corrientes 1234, CABA" />
                 </div>
                 {[['Ciudad','city'],['Provincia','province'],['C. Postal','postal_code']].map(([lbl,key]) => (
                   <div key={key}>
                     <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">{lbl}</label>
-                    <input type="text" value={newCustomerData[key]} readOnly
-                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl bg-gray-50 text-gray-400 text-sm cursor-not-allowed" placeholder="Automático" />
+                    <input type="text" value={newCustomerData[key]} readOnly className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl bg-gray-50 text-gray-400 text-sm cursor-not-allowed" placeholder="Automático" />
                   </div>
                 ))}
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-gray-600 uppercase mb-1.5">Notas</label>
                   <textarea value={newCustomerData.notes} onChange={e => setNewCustomerData({...newCustomerData, notes: e.target.value})}
-                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"
-                    rows={3} placeholder="Notas adicionales..." />
+                    className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none" rows={3} placeholder="Notas adicionales..." />
                 </div>
               </div>
-
               <div className="flex gap-3 pt-2 border-t border-gray-100">
                 <button type="button" onClick={() => { setShowCreateCustomerModal(false); setShowCustomerModal(true); }} disabled={loading}
                   className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold text-sm transition-all">Volver</button>
                 <button type="submit" disabled={loading}
                   className="flex-1 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl font-bold text-sm shadow-lg disabled:opacity-50 flex items-center justify-center gap-2">
-                  {loading
-                    ? <><div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />Creando...</>
-                    : <><Check size={16} />Crear y Seleccionar</>}
+                  {loading ? <><div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />Creando...</> : <><Check size={16} />Crear y Seleccionar</>}
                 </button>
               </div>
             </form>
@@ -712,13 +785,11 @@ const NewOrder = () => {
         </div>
       )}
 
-      {/* ── Modal: Seleccionar Producto ── */}
+      {/* Modal: Seleccionar Producto */}
       {showProductModal && (
         <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
-          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}
-          onClick={() => { setShowProductModal(false); setSearchProduct(''); }}>
-          <div className="bg-white w-full sm:max-w-5xl rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col"
-            onClick={e => e.stopPropagation()}>
+          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }} onClick={() => { setShowProductModal(false); setSearchProduct(''); }}>
+          <div className="bg-white w-full sm:max-w-5xl rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-hidden shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
             <div className="flex justify-center pt-3 sm:hidden flex-shrink-0"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
             <div className="px-5 pt-4 pb-5 bg-white border-b border-gray-200 flex-shrink-0">
               <div className="flex justify-between items-start mb-3">
@@ -726,58 +797,45 @@ const NewOrder = () => {
                   <h3 className="text-lg font-bold text-gray-900">Catálogo</h3>
                   <p className="text-xs text-gray-400">Precio: <span className="font-semibold text-blue-600">{orderData.customer_type}</span></p>
                 </div>
-                <button onClick={() => { setShowProductModal(false); setSearchProduct(''); }}
-                  className="p-2 hover:bg-gray-100 rounded-lg"><X size={22} /></button>
+                <button onClick={() => { setShowProductModal(false); setSearchProduct(''); }} className="p-2 hover:bg-gray-100 rounded-lg"><X size={22} /></button>
               </div>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={17} />
-                <input type="text" value={searchProduct} onChange={e => setSearchProduct(e.target.value)}
-                  placeholder="Buscar por nombre o SKU..." autoFocus
+                <input type="text" value={searchProduct} onChange={e => setSearchProduct(e.target.value)} placeholder="Buscar por nombre o SKU..." autoFocus
                   className="w-full pl-10 pr-4 py-2.5 border-2 border-gray-200 rounded-xl text-sm focus:outline-none focus:border-blue-400" />
               </div>
             </div>
             <div className="overflow-y-auto flex-1 p-4">
               {filteredProducts.length === 0 ? (
-                <div className="text-center py-12">
-                  <Package className="mx-auto text-gray-300 mb-3" size={40} />
-                  <p className="text-gray-500 text-sm">Sin productos disponibles</p>
-                </div>
+                <div className="text-center py-12"><Package className="mx-auto text-gray-300 mb-3" size={40} /><p className="text-gray-500 text-sm">Sin productos disponibles</p></div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {filteredProducts.map(product => {
-                    const pf     = orderData.customer_type === 'DISTRIBUIDOR' ? 'price_distributor'
-                                 : orderData.customer_type === 'PETSHOP'      ? 'price_petshop' : 'price_retail';
-                    const price  = product[pf] || product.price;
+                    const pf    = orderData.customer_type === 'DISTRIBUIDOR' ? 'price_distributor' : orderData.customer_type === 'PETSHOP' ? 'price_petshop' : 'price_retail';
+                    const price = product[pf] || product.price;
                     const inCart = orderData.items.some(i => i.product_id === product.id);
+                    const hasBolsa = needsBolsaCaramelo(product);
                     return (
                       <button key={product.id} onClick={() => handleAddProduct(product)}
-                        className={`p-4 text-left rounded-xl border-2 transition-all ${
-                          inCart ? 'bg-emerald-50 border-emerald-300 hover:bg-emerald-100' : 'bg-white border-gray-200 hover:border-blue-300 hover:shadow-md'
-                        }`}>
+                        className={`p-4 text-left rounded-xl border-2 transition-all ${inCart ? 'bg-emerald-50 border-emerald-300 hover:bg-emerald-100' : 'bg-white border-gray-200 hover:border-blue-300 hover:shadow-md'}`}>
                         <div className="flex items-start justify-between mb-2">
                           <div className="min-w-0 flex-1">
                             <p className="font-bold text-gray-900 text-sm leading-tight">{product.name}</p>
                             <p className="text-xs text-gray-400 font-mono mt-0.5">{product.sku}</p>
                           </div>
-                          <span className={`ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${
-                            product.stock > product.min_stock ? 'bg-emerald-100 text-emerald-700'
-                            : product.stock > 0 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
-                          }`}>{product.stock}</span>
+                          <span className={`ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${product.stock > product.min_stock ? 'bg-emerald-100 text-emerald-700' : product.stock > 0 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>{product.stock}</span>
                         </div>
                         <div className="flex flex-wrap gap-1 mb-3">
                           {product.product_line && <span className="text-[10px] px-1.5 py-0.5 bg-blue-100 text-blue-700 font-bold rounded">{product.product_line}</span>}
                           {product.weight && <span className="text-[10px] px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded">{product.weight}</span>}
+                          {hasBolsa && <span className="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-700 font-bold rounded">🍬 B.Caramelo</span>}
                         </div>
                         <div className="flex items-center justify-between pt-2 border-t border-gray-100">
                           <div>
                             <p className="text-xl font-bold text-gray-900">${parseFloat(price).toLocaleString('es-AR')}</p>
                             <p className="text-[10px] text-gray-400">por unidad</p>
                           </div>
-                          {inCart && (
-                            <span className="flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                              <Check size={12} />En carrito
-                            </span>
-                          )}
+                          {inCart && <span className="flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full"><Check size={12} />En carrito</span>}
                         </div>
                       </button>
                     );
@@ -789,26 +847,24 @@ const NewOrder = () => {
         </div>
       )}
 
-      {/* ── Modal: Confirmación ── */}
+      {/* Modal: Confirmación */}
       {showConfirmModal && (
         <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
-          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}
-          onClick={() => setShowConfirmModal(false)}>
-          <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden"
-            onClick={e => e.stopPropagation()}>
+          style={{ backgroundColor: 'rgba(0,0,0,0.45)' }} onClick={() => setShowConfirmModal(false)}>
+          <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
             <div className="flex justify-center pt-3 sm:hidden"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
-            <div className="p-7 sm:p-8 text-center">
+            <div className="p-7 sm:p-8">
               <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-5">
                 <CheckCircle className="text-blue-500" size={32} />
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-2">Confirmar Orden</h3>
-              <p className="text-sm text-gray-500 mb-5">Revisá los datos antes de continuar</p>
+              <h3 className="text-xl font-bold text-gray-900 mb-2 text-center">Confirmar Orden</h3>
+              <p className="text-sm text-gray-500 mb-5 text-center">Revisá los datos antes de continuar</p>
 
-              <div className="bg-gray-50 rounded-xl p-4 mb-5 text-sm space-y-2 border border-gray-200 text-left">
+              <div className="bg-gray-50 rounded-xl p-4 mb-5 text-sm space-y-2 border border-gray-200">
                 {[
-                  ['Cliente',    orderData.customer?.name],
-                  ['Productos',  orderData.items.length],
-                  ['Unidades',   orderData.items.reduce((s,i)=>s+i.quantity,0)],
+                  ['Cliente',   orderData.customer?.name],
+                  ['Productos', orderData.items.length],
+                  ['Unidades',  orderData.items.reduce((s,i)=>s+i.quantity,0)],
                 ].map(([k,v]) => (
                   <div key={k} className="flex justify-between">
                     <span className="text-gray-500">{k}</span>
@@ -816,13 +872,27 @@ const NewOrder = () => {
                   </div>
                 ))}
 
-                {/* ✅ NUEVO: mostrar medio de pago en confirmación */}
                 <div className="flex justify-between items-center">
                   <span className="text-gray-500">Medio de Pago</span>
                   <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${selectedPayment.light}`}>
                     <selectedPayment.icon size={12} />{selectedPayment.label}
                   </span>
                 </div>
+
+                {/* B.Caramelo en confirmación */}
+                {itemsWithBolsa.length > 0 && (
+                  <div className="pt-2 border-t border-gray-200">
+                    <p className="text-xs font-bold text-gray-600 mb-1.5">🍬 B.Caramelo por producto</p>
+                    {itemsWithBolsa.map(item => (
+                      <div key={item.product_id} className="flex justify-between items-center py-0.5">
+                        <span className="text-gray-500 text-xs">{item.weight} · {item.name.split(' ').slice(0,3).join(' ')}</span>
+                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${item.bolsa_caramelo ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>
+                          {item.bolsa_caramelo ? '🍬 Sí' : 'No'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {orderData.apply_discount && orderData.discount_percentage > 0 && (
                   <div className="flex justify-between text-violet-700">

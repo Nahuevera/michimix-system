@@ -21,7 +21,7 @@ class OrderController {
         customer_id, items, subtotal, tax, shipping, total,
         customer, notes, shipping_address, discount,
         include_tax, discount_type, discount_value,
-        payment_method  // ✅ NUEVO
+        payment_method,
       } = req.body;
 
       const seller_id = req.user.id;
@@ -33,10 +33,9 @@ class OrderController {
       if (!subtotal || !total) {
         return res.status(400).json({ error: 'Subtotal y total son requeridos' });
       }
-      // ✅ NUEVO: validar medio de pago
       if (!payment_method || !Order.VALID_PAYMENT_METHODS.includes(payment_method)) {
-        return res.status(400).json({ 
-          error: `payment_method debe ser uno de: ${Order.VALID_PAYMENT_METHODS.join(', ')}` 
+        return res.status(400).json({
+          error: `payment_method debe ser uno de: ${Order.VALID_PAYMENT_METHODS.join(', ')}`
         });
       }
 
@@ -53,7 +52,13 @@ class OrderController {
         return res.status(400).json({ error: 'Se requiere customer_id o datos del cliente' });
       }
 
-      const stockItems = items.map(item => ({ product_id: item.product_id, quantity: item.quantity }));
+      // ── Enriquecer items con bolsa_caramelo ──────────────────
+      const enrichedItems = items.map(item => ({
+        ...item,
+        bolsa_caramelo: item.bolsa_caramelo !== undefined ? item.bolsa_caramelo : null,
+      }));
+
+      const stockItems = enrichedItems.map(item => ({ product_id: item.product_id, quantity: item.quantity }));
 
       try {
         const stockCheck = await stockClient.checkAvailability(stockItems, authToken);
@@ -65,7 +70,7 @@ class OrderController {
               product_name: item.product_name,
               requested:    item.requested,
               available:    item.available_stock,
-              error:        item.error
+              error:        item.error,
             }));
           return res.status(400).json({ error: 'Stock insuficiente', details: unavailableItems });
         }
@@ -76,18 +81,18 @@ class OrderController {
       const order = await Order.create({
         customer_id:    finalCustomerId,
         seller_id,
-        items,
+        items:          enrichedItems,          // ← con bolsa_caramelo por ítem
         subtotal:       parseFloat(subtotal),
-        tax:            tax       ? parseFloat(tax)       : 0,
-        shipping:       shipping  ? parseFloat(shipping)  : 0,
-        discount:       discount  ? parseFloat(discount)  : 0,
+        tax:            tax      ? parseFloat(tax)      : 0,
+        shipping:       shipping ? parseFloat(shipping) : 0,
+        discount:       discount ? parseFloat(discount) : 0,
         total:          parseFloat(total),
-        notes:          notes           || null,
+        notes:          notes            || null,
         shipping_address: shipping_address || null,
         include_tax:    include_tax !== undefined ? include_tax : true,
         discount_type:  discount_type  || null,
         discount_value: discount_value ? parseFloat(discount_value) : 0,
-        payment_method  // ✅ NUEVO
+        payment_method,
       });
 
       try {
@@ -127,9 +132,7 @@ class OrderController {
 
       const order = await Order.findById(id);
 
-      if (!order) {
-        return res.status(404).json({ error: 'Orden no encontrada' });
-      }
+      if (!order) return res.status(404).json({ error: 'Orden no encontrada' });
       if (user.role === 'SELLER' && order.seller_id !== user.id) {
         return res.status(403).json({ error: 'No tienes permiso para ver esta orden' });
       }
@@ -147,9 +150,7 @@ class OrderController {
 
       const order = await Order.findByOrderNumber(orderNumber);
 
-      if (!order) {
-        return res.status(404).json({ error: 'Orden no encontrada' });
-      }
+      if (!order) return res.status(404).json({ error: 'Orden no encontrada' });
       if (user.role === 'SELLER' && order.seller_id !== user.id) {
         return res.status(403).json({ error: 'No tienes permiso para ver esta orden' });
       }
@@ -177,9 +178,7 @@ class OrderController {
       }
 
       const order = await Order.findById(id);
-      if (!order) {
-        return res.status(404).json({ error: 'Orden no encontrada' });
-      }
+      if (!order) return res.status(404).json({ error: 'Orden no encontrada' });
 
       if (status === 'RECHAZADO' && order.status !== 'RECHAZADO') {
         try {
@@ -245,9 +244,7 @@ class OrderController {
 
       const order = await Order.findById(id);
 
-      if (!order) {
-        return res.status(404).json({ error: 'Orden no encontrada' });
-      }
+      if (!order) return res.status(404).json({ error: 'Orden no encontrada' });
       if (user.role === 'SELLER' && order.seller_id !== user.id) {
         return res.status(403).json({ error: 'No tienes permiso para cancelar esta orden' });
       }
