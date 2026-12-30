@@ -13,6 +13,7 @@ class StockClient {
     return {
       'Content-Type':       'application/json',
       'x-internal-service': 'order-service',
+      'x-internal-service-token': process.env.INTERNAL_SERVICE_TOKEN,
       ...(authToken ? { 'Authorization': authToken } : {})
     };
   }

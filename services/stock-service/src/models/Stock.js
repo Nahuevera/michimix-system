@@ -13,7 +13,7 @@ async function consumeRawMaterials(productId, quantity, userId) {
     // 1. Obtener receta del producto
     const recipeRes = await axios.get(
       `${factoryUrl}/api/raw-materials/recipe/${productId}`,
-      { timeout: 5000, headers: { 'x-internal-service': 'stock-service' } }
+      { timeout: 5000, headers: { 'x-internal-service': 'stock-service', 'x-internal-service-token': process.env.INTERNAL_SERVICE_TOKEN } }
     );
     const recipe = recipeRes.data?.data || [];
     if (!recipe.length) {
@@ -36,7 +36,7 @@ async function consumeRawMaterials(productId, quantity, userId) {
     await axios.post(
       `${factoryUrl}/api/raw-materials/consume`,
       { items, reason: `Carga de producto al inventario — ${quantity} unidades`, user_id: userId },
-      { timeout: 10000, headers: { 'x-internal-service': 'stock-service' } }
+      { timeout: 10000, headers: { 'x-internal-service': 'stock-service', 'x-internal-service-token': process.env.INTERNAL_SERVICE_TOKEN } }
     );
 
     return { consumed: items };

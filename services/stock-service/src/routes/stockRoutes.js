@@ -7,11 +7,27 @@ const { authenticate, authorize } = require('@michimix/middlewares');
 // El order-service llama directamente a stock-service sin pasar por el gateway,
 // por lo que no hay JWT. Si viene el header x-internal-service lo permitimos
 // inyectando un usuario de sistema para que pasen los authorize().
+const crypto = require('crypto');
+
 const allowInternal = (req, res, next) => {
-  if (req.headers['x-internal-service']) {
-    req.user = { id: null, email: 'system@internal', role: 'ADMIN' };
+  const token = req.headers['x-internal-service-token'];
+  const service = req.headers['x-internal-service'];
+  const expected = process.env.INTERNAL_SERVICE_TOKEN;
+
+  if (service === 'order-service' && expected && token &&
+      Buffer.byteLength(token) === Buffer.byteLength(expected) &&
+      crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected))) {
+    req.user = { id: null, email: 'system@internal', role: 'SELLER' };
     return next();
   }
+
+  if (service) {
+    return res.status(401).json({
+      success: false,
+      error: { code: 'UNAUTHORIZED', message: 'Servicio interno no autorizado' }
+    });
+  }
+
   return authenticate(req, res, next);
 };
 

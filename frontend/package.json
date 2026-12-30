@@ -9,11 +9,18 @@
     "lint": "eslint .",
     "preview": "vite preview"
   },
+  "overrides": {
+  "exceljs": {
+    "unzipper": "^0.12.5",
+    "uuid": "^11.1.1"
+  }
+},
   "dependencies": {
     "@react-google-maps/api": "^2.20.8",
     "@tailwindcss/vite": "^4.1.17",
     "autoprefixer": "^10.4.22",
     "axios": "^1.13.2",
+    "exceljs": "^4.4.0",
     "lucide-react": "^0.554.0",
     "postcss": "^8.5.6",
     "react": "^19.2.0",

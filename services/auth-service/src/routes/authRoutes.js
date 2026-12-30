@@ -1,9 +1,8 @@
-const express = require('express');
+﻿const express = require('express');
 const AuthController = require('../controllers/authController');
 const { authenticate } = require('../middlewares/auth');
 const validate = require('../middlewares/validate');
 const {
-  registerSchema,
   loginSchema,
   refreshSchema,
   changePasswordSchema
@@ -11,8 +10,7 @@ const {
 
 const router = express.Router();
 
-// Rutas públicas
-router.post('/register', validate(registerSchema), AuthController.register);
+// Únicas rutas públicas
 router.post('/login', validate(loginSchema), AuthController.login);
 router.post('/refresh', validate(refreshSchema), AuthController.refresh);
 

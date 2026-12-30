@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { MapPin, Loader, X, Map as MapIcon, Navigation, AlertCircle } from 'lucide-react';
-import axios from 'axios';
+import api from '../services/api';
 
 const AddressAutocomplete = ({ 
   value, 
@@ -54,8 +54,8 @@ const AddressAutocomplete = ({
     debounceTimer.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const response = await axios.get(
-          `http://localhost:3002/api/customers/address/autocomplete`,
+        const response = await api.get(
+          `/api/customers/address/autocomplete`,
           { params: { input: newValue } }
         );
         
@@ -85,8 +85,8 @@ const AddressAutocomplete = ({
             coordinates: suggestion.coordinates.join(',')
           };
       
-      const response = await axios.get(
-        `http://localhost:3002/api/customers/address/details`,
+      const response = await api.get(
+        `/api/customers/address/details`,
         { params }
       );
       

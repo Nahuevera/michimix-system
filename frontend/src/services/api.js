@@ -1,11 +1,11 @@
-// src/api/api.js
+﻿// src/api/api.js
 // Una sola instancia axios → gateway en :3000
 // El gateway hace pathRewrite solo para inventory, factory y remitos.
 // Orders, auth, stock, notifications NO necesitan rewrite — sus paths coinciden.
 
 import axios from 'axios';
 
-const GATEWAY_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const GATEWAY_URL = import.meta.env.VITE_API_URL || '';
 
 const api = axios.create({
   baseURL: GATEWAY_URL,

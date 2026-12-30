@@ -1,8 +1,8 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+﻿import { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 
-const GATEWAY_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-
+const GATEWAY_URL = import.meta.env.VITE_API_URL || '';
+cls
 const NotificationContext = createContext();
 
 export const useNotifications = () => {
