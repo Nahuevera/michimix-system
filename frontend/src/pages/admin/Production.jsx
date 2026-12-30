@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { factoryService, orderService } from '../../services/api';
 import { logger } from '../../utils/logger';
+import { formatDate, formatDateTime, formatLongDateTime } from '../../utils/DateUtils';
 
 // ─── Pago ─────────────────────────────────────────────────────
 const PAYMENT_CFG = {
@@ -52,7 +53,8 @@ const Production = () => {
   const [approvedOrders, setApprovedOrders]         = useState([]);
   const [productionOrders, setProductionOrders]     = useState([]);
   const [loading, setLoading]                       = useState(true);
-  const [filter, setFilter]                         = useState('approved');
+  // ✅ Tab inicial: PENDING (órdenes en producción pendientes de iniciar)
+  const [filter, setFilter]                         = useState('PENDING');
   const [selectedProduction, setSelectedProduction] = useState(null);
   const [showDetailModal, setShowDetailModal]       = useState(false);
   const [selectedOrder, setSelectedOrder]           = useState(null);
@@ -90,18 +92,6 @@ const Production = () => {
       showToast('Error al cargar datos', 'error');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleCreateProduction = async (orderId, priority = 'NORMAL') => {
-    try {
-      await factoryService.createProductionOrder({ order_id: orderId, priority, notes: '' });
-      showToast('✅ Orden de producción creada exitosamente', 'success');
-      setTimeout(() => loadData(), 500);
-    } catch (error) {
-      logger.error('Error creating production order:', error);
-      const errorMsg = error.response?.data?.error || 'Error al crear orden de producción';
-      showToast(`❌ ${errorMsg}`, 'error');
     }
   };
 
@@ -240,12 +230,13 @@ const Production = () => {
     );
   };
 
+  // ✅ Tabs reordenados: primero los estados de producción, luego Aprobadas al final como referencia
   const filterButtons = [
-    { id: 'approved',    label: 'Órdenes Aprobadas', icon: CheckCircle },
-    { id: 'all',         label: 'Todas',              icon: Factory     },
     { id: 'PENDING',     label: 'Pendientes',         icon: Clock       },
     { id: 'IN_PROGRESS', label: 'En Progreso',        icon: Zap         },
     { id: 'COMPLETED',   label: 'Completadas',        icon: CheckCircle },
+    { id: 'all',         label: 'Todas',              icon: Factory     },
+    { id: 'approved',    label: 'Órdenes Aprobadas',  icon: CheckCircle },
   ];
 
   return (
@@ -407,7 +398,7 @@ const Production = () => {
                               <p className="text-sm text-gray-500">{item.customer_email}</p>
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-600">
-                              {new Date(item.created_at).toLocaleDateString('es-AR', { year: 'numeric', month: 'short', day: 'numeric' })}
+                              {formatDateTime(item.created_at)}
                             </td>
                             {filter !== 'approved' && (
                               <td className="px-6 py-4 text-center">
@@ -427,11 +418,13 @@ const Production = () => {
                             <td className="px-6 py-4">
                               <div className="flex justify-center space-x-2">
                                 {filter === 'approved' ? (
-                                  <>
-                                    <button onClick={() => handleViewOrder(item.id)} className="p-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg transition-colors" title="Ver orden"><Eye size={16} /></button>
-                                    <button onClick={() => handleCreateProduction(item.id, 'NORMAL')} className="p-2 bg-purple-100 hover:bg-purple-200 text-purple-700 rounded-lg transition-colors" title="Crear producción normal"><Factory size={16} /></button>
-                                    <button onClick={() => handleCreateProduction(item.id, 'URGENT')} className="p-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg transition-colors" title="Crear producción urgente"><Zap size={16} /></button>
-                                  </>
+                                  // ✅ Aprobadas: solo Ver orden, sin crear producción (fábrica maneja prioridades internamente)
+                                  <button
+                                    onClick={() => handleViewOrder(item.id)}
+                                    className="p-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg transition-colors"
+                                    title="Ver orden">
+                                    <Eye size={16} />
+                                  </button>
                                 ) : (
                                   <>
                                     <button onClick={() => handleViewDetail(item.id)} className="p-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg transition-colors" title="Ver detalles"><Eye size={16} /></button>
@@ -480,6 +473,7 @@ const Production = () => {
                                   </div>
 
                                   {filter !== 'approved' ? (
+                                    // Timeline de producción
                                     <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
                                       <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
                                         <Clock size={16} className="mr-2 text-blue-600" />Timeline de Producción
@@ -488,19 +482,19 @@ const Production = () => {
                                         {item.started_at && (
                                           <div className="flex items-start space-x-3">
                                             <div className="w-2 h-2 bg-blue-500 rounded-full mt-1.5 flex-shrink-0" />
-                                            <div><p className="font-semibold text-gray-700">Iniciado</p><p className="text-gray-600">{new Date(item.started_at).toLocaleString('es-AR')}</p></div>
+                                            <div><p className="font-semibold text-gray-700">Iniciado</p><p className="text-gray-600">{formatDateTime(item.started_at)}</p></div>
                                           </div>
                                         )}
                                         {item.estimated_completion && (
                                           <div className="flex items-start space-x-3">
                                             <div className="w-2 h-2 bg-orange-500 rounded-full mt-1.5 flex-shrink-0" />
-                                            <div><p className="font-semibold text-gray-700">Estimado</p><p className="text-gray-600">{new Date(item.estimated_completion).toLocaleString('es-AR')}</p></div>
+                                            <div><p className="font-semibold text-gray-700">Estimado</p><p className="text-gray-600">{formatDateTime(item.estimated_completion)}</p></div>
                                           </div>
                                         )}
                                         {item.completed_at && (
                                           <div className="flex items-start space-x-3">
                                             <div className="w-2 h-2 bg-green-500 rounded-full mt-1.5 flex-shrink-0" />
-                                            <div><p className="font-semibold text-gray-700">Completado</p><p className="text-gray-600">{new Date(item.completed_at).toLocaleString('es-AR')}</p></div>
+                                            <div><p className="font-semibold text-gray-700">Completado</p><p className="text-gray-600">{formatDateTime(item.completed_at)}</p></div>
                                           </div>
                                         )}
                                         {!item.started_at && !item.estimated_completion && !item.completed_at && (
@@ -509,17 +503,34 @@ const Production = () => {
                                       </div>
                                     </div>
                                   ) : (
+                                    // ✅ Aprobadas expanded: solo info del cliente, sin acciones rápidas
                                     <div className="bg-white p-5 rounded-xl shadow-sm border-2 border-gray-100">
-                                      <h4 className="text-sm font-bold text-gray-700 mb-3">Acciones Rápidas</h4>
-                                      <div className="space-y-2">
-                                        <button onClick={() => handleCreateProduction(item.id, 'NORMAL')}
-                                          className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white rounded-lg font-medium transition-all shadow-md">
-                                          <Factory size={18} /><span>Crear Producción Normal</span>
-                                        </button>
-                                        <button onClick={() => handleCreateProduction(item.id, 'URGENT')}
-                                          className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-lg font-medium transition-all shadow-md">
-                                          <Zap size={18} /><span>Crear Producción Urgente</span>
-                                        </button>
+                                      <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center">
+                                        <User size={16} className="mr-2 text-blue-600" />Datos del Cliente
+                                      </h4>
+                                      <div className="space-y-2 text-sm">
+                                        <div className="flex justify-between">
+                                          <span className="font-semibold text-gray-600">Nombre:</span>
+                                          <span>{item.customer_name}</span>
+                                        </div>
+                                        {item.customer_email && (
+                                          <div className="flex justify-between">
+                                            <span className="font-semibold text-gray-600">Email:</span>
+                                            <span className="text-gray-700">{item.customer_email}</span>
+                                          </div>
+                                        )}
+                                        {item.customer_phone && (
+                                          <div className="flex justify-between">
+                                            <span className="font-semibold text-gray-600">Teléfono:</span>
+                                            <span>{item.customer_phone}</span>
+                                          </div>
+                                        )}
+                                        {item.shipping_address && (
+                                          <div className="pt-2 border-t">
+                                            <span className="font-semibold text-gray-600">Dirección:</span>
+                                            <p className="text-gray-700 mt-1">{item.shipping_address}</p>
+                                          </div>
+                                        )}
                                       </div>
                                     </div>
                                   )}
@@ -582,7 +593,7 @@ const Production = () => {
   );
 };
 
-/* ── ORDER DETAIL MODAL — con Pago + B.Caramelo ─────────────── */
+/* ── ORDER DETAIL MODAL ──────────────────────────────────────── */
 const OrderDetailModal = ({ order, onClose }) => {
   const pmCfg = PAYMENT_CFG[order.payment_method];
   const bs    = bolsaStatus(order);
@@ -597,7 +608,6 @@ const OrderDetailModal = ({ order, onClose }) => {
           <div className="w-10 h-1 bg-gray-300 rounded-full" />
         </div>
 
-        {/* Header */}
         <div className="bg-gradient-to-r from-blue-500 to-purple-600 p-6 text-white flex-shrink-0">
           <div className="flex justify-between items-start">
             <div>
@@ -609,18 +619,13 @@ const OrderDetailModal = ({ order, onClose }) => {
                   </span>
                 )}
               </div>
-              <p className="text-blue-100 text-sm">
-                {new Date(order.created_at).toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-              </p>
+              <p className="text-blue-100 text-sm">{formatDateTime(order.created_at)}</p>
             </div>
             <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition-colors"><X size={24} /></button>
           </div>
         </div>
 
-        {/* Body */}
         <div className="overflow-y-auto flex-1 p-6 space-y-5">
-
-          {/* Cliente */}
           <div className="p-5 bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl border-2 border-blue-100">
             <div className="flex items-start space-x-4">
               <div className="flex-shrink-0 p-3 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg">
@@ -635,7 +640,6 @@ const OrderDetailModal = ({ order, onClose }) => {
             </div>
           </div>
 
-          {/* Pago */}
           {pmCfg && (() => {
             const PmIcon = pmCfg.icon;
             return (
@@ -651,7 +655,6 @@ const OrderDetailModal = ({ order, onClose }) => {
             );
           })()}
 
-          {/* Items */}
           <div>
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-lg flex items-center space-x-2 text-gray-900">
@@ -685,7 +688,6 @@ const OrderDetailModal = ({ order, onClose }) => {
             </div>
           </div>
 
-          {/* Totales */}
           <div className="p-6 bg-gradient-to-br from-gray-50 to-blue-50 rounded-2xl border-2 border-gray-200">
             <div className="flex justify-between items-center text-lg mb-3">
               <span className="font-semibold text-gray-700">Subtotal</span>
@@ -752,8 +754,8 @@ const ProductionDetailModal = ({ production, onClose }) => {
                     <div className="text-right ml-4">
                       <p className="font-bold text-gray-900 mb-2 text-lg">{item.produced_quantity} / {item.quantity}</p>
                       <span className={`text-xs px-3 py-1.5 rounded-full font-bold ${
-                        item.status === 'COMPLETED' ? 'bg-green-500 text-white' :
-                        item.status === 'IN_PROGRESS' ? 'bg-blue-500 text-white' : 'bg-gray-400 text-white'
+                        item.status === 'COMPLETED'   ? 'bg-green-500 text-white' :
+                        item.status === 'IN_PROGRESS' ? 'bg-blue-500 text-white'  : 'bg-gray-400 text-white'
                       }`}>{item.status}</span>
                     </div>
                   </div>
@@ -782,7 +784,7 @@ const ProductionDetailModal = ({ production, onClose }) => {
                   <div key={log.id} className="p-4 bg-white border-2 border-gray-200 rounded-xl hover:border-purple-300 transition-colors">
                     <div className="flex justify-between items-start mb-2">
                       <span className="font-semibold text-gray-900">{log.action}</span>
-                      <span className="text-sm text-gray-500">{new Date(log.created_at).toLocaleString('es-AR')}</span>
+                      <span className="text-sm text-gray-500">{formatDateTime(log.created_at)}</span>
                     </div>
                     {log.notes && <p className="text-gray-700 mb-1">{log.notes}</p>}
                     {log.user_email && <p className="text-xs text-gray-500">Por: {log.user_email}</p>}

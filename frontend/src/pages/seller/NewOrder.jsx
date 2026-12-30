@@ -57,10 +57,10 @@ const NewOrder = () => {
   useEffect(() => {
     const hasCustomer = !!orderData.customer;
     const hasItems    = orderData.items.length > 0;
-    // B.Caramelo: todos los ítems elegibles deben tener SI o NO (no null)
     const bolsaCarameloComplete = orderData.items
       .filter(i => needsBolsaCaramelo(i))
       .every(i => i.bolsa_caramelo !== null && i.bolsa_caramelo !== undefined);
+
     setValidation({ hasCustomer, hasItems, bolsaCarameloComplete, isValid: hasCustomer && hasItems && bolsaCarameloComplete });
   }, [orderData.customer, orderData.items]);
 
@@ -73,14 +73,18 @@ const NewOrder = () => {
     try {
       const data = await orderService.getCustomers({ page: 1, limit: 1000 });
       setCustomers(data.customers || []);
-    } catch (e) { logger.error('Error loading customers:', e); }
+    } catch (e) {
+      logger.error('Error loading customers:', e);
+    }
   };
 
   const loadProducts = async () => {
     try {
       const data = await inventoryService.getProducts({ page: 1, limit: 1000 });
       setProducts(data.products || []);
-    } catch (e) { logger.error('Error loading products:', e); }
+    } catch (e) {
+      logger.error('Error loading products:', e);
+    }
   };
 
   const handleSelectCustomer = (c) => {
@@ -136,7 +140,7 @@ const NewOrder = () => {
         product_line: product.product_line, weight: product.weight,
         quantity: 1, unit_price: parseFloat(product[pf] || product.price),
         stock_available: product.stock,
-        bolsa_caramelo: null,   // ← null = sin seleccionar aún
+        bolsa_caramelo: null,
       };
       setOrderData({ ...orderData, items: [...orderData.items, newItem] });
     }
@@ -158,8 +162,9 @@ const NewOrder = () => {
     setOrderData({ ...orderData, items: orderData.items.map(i => i.product_id === productId ? { ...i, bolsa_caramelo: value } : i) });
   };
 
-  const handleRemoveItem = (id) =>
+  const handleRemoveItem = (id) => {
     setOrderData({ ...orderData, items: orderData.items.filter(i => i.product_id !== id) });
+  };
 
   const calcSubtotal      = () => orderData.items.reduce((s, i) => s + i.quantity * i.unit_price, 0);
   const calcDiscount      = () => (!orderData.apply_discount || orderData.discount_percentage <= 0) ? 0 : calcSubtotal() * (orderData.discount_percentage / 100);
@@ -177,28 +182,30 @@ const NewOrder = () => {
   };
 
   const confirmSubmit = async () => {
+    const payload = {
+      customer_id:         orderData.customer.id,
+      items:               orderData.items.map(i => ({
+        product_id:     i.product_id,
+        quantity:       i.quantity,
+        unit_price:     i.unit_price,
+        bolsa_caramelo: needsBolsaCaramelo(i) ? i.bolsa_caramelo : null,
+      })),
+      notes:               orderData.notes,
+      shipping_address:    orderData.shipping_address || orderData.customer.address,
+      subtotal:            calcSubtotal(),
+      discount:            calcDiscount(),
+      tax:                 calcTax(),
+      total:               calcTotal(),
+      include_tax:         orderData.include_tax,
+      apply_discount:      orderData.apply_discount,
+      discount_percentage: orderData.discount_percentage,
+      payment_method:      orderData.payment_method,
+    };
+
     try {
       setLoading(true);
       setShowConfirmModal(false);
-      await orderService.createOrder({
-        customer_id:         orderData.customer.id,
-        items:               orderData.items.map(i => ({
-          product_id:     i.product_id,
-          quantity:       i.quantity,
-          unit_price:     i.unit_price,
-          bolsa_caramelo: needsBolsaCaramelo(i) ? i.bolsa_caramelo : null,
-        })),
-        notes:               orderData.notes,
-        shipping_address:    orderData.shipping_address || orderData.customer.address,
-        subtotal:            calcSubtotal(),
-        discount:            calcDiscount(),
-        tax:                 calcTax(),
-        total:               calcTotal(),
-        include_tax:         orderData.include_tax,
-        apply_discount:      orderData.apply_discount,
-        discount_percentage: orderData.discount_percentage,
-        payment_method:      orderData.payment_method,
-      });
+      await orderService.createOrder(payload);
       showToast('Orden creada exitosamente', 'success');
       setTimeout(() => navigate('/seller/orders'), 1000);
     } catch (err) {

@@ -1,10 +1,10 @@
- // src/app.js
+// src/app.js
 // API Gateway - MichiMix
 
 require('dotenv').config();
 
-const http    = require('http');
 const express = require('express');
+const http    = require('http');
 const cors    = require('cors');
 const helmet  = require('helmet');
 const morgan  = require('morgan');
@@ -15,18 +15,32 @@ const requestLogger                  = require('./middlewares/requestLogger');
 const { registerProxyRoutes }        = require('./routes/proxy');
 const logger                         = require('./utils/logger');
 
+// ─── Validación de variables de entorno críticas ──────────────────────────────
 const REQUIRED_ENV = ['JWT_SECRET', 'AUTH_SERVICE_URL'];
 const missing = REQUIRED_ENV.filter((key) => !process.env[key]);
 if (missing.length > 0) {
   console.error(`[GATEWAY] ❌ Variables de entorno faltantes: ${missing.join(', ')}`);
+  console.error('[GATEWAY] Copiá .env.example como .env y completá las variables requeridas');
   process.exit(1);
 }
 
-const app    = express();
-const PORT   = process.env.PORT || 3000;
-// ✅ http.Server necesario para proxear WebSocket upgrades (Socket.IO)
-const server = http.createServer(app);
+// ─── Timestamp en hora Argentina para morgan ──────────────────────────────────
+const TZ = 'America/Argentina/Buenos_Aires';
+morgan.token('ar-date', () =>
+  new Date().toLocaleString('es-AR', {
+    timeZone: TZ,
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hour12: false,
+  }).replace(',', '')
+);
 
+// ─── App ──────────────────────────────────────────────────────────────────────
+const app    = express();
+const server = http.createServer(app);   // ← http.Server explícito para WebSocket
+const PORT   = process.env.PORT || 3000;
+
+// ─── Seguridad básica ─────────────────────────────────────────────────────────
 app.use(helmet({ contentSecurityPolicy: false }));
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173')
@@ -44,22 +58,32 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
 }));
 
+// ─── Logging y trazabilidad ───────────────────────────────────────────────────
 if (process.env.NODE_ENV !== 'test') {
-  app.use(morgan('combined'));
+  app.use(morgan(':remote-addr - - [:ar-date] ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'));
 }
 app.use(requestLogger);
 
+// ─── Rate limiting ────────────────────────────────────────────────────────────
 app.use(globalLimiter);
 app.use('/api/auth/login',    authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/refresh',  authLimiter);
 
+// ─── Health check ─────────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {
+  const arTimestamp = new Date().toLocaleString('sv-SE', {
+    timeZone: TZ,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).replace(' ', 'T') + '-03:00';
+
   res.json({
     status:    'ok',
     service:   'gateway',
     version:   '1.0.0',
-    timestamp: new Date().toISOString(),
+    timestamp: arTimestamp,
+    timezone:  TZ,
     services: {
       auth:          process.env.AUTH_SERVICE_URL,
       orders:        process.env.ORDER_SERVICE_URL,
@@ -74,11 +98,13 @@ app.get('/health', (req, res) => {
   });
 });
 
+// ─── Autenticación JWT global ─────────────────────────────────────────────────
 app.use(authenticate);
 
-// ✅ Pasar server para que registerProxyRoutes pueda manejar WS upgrades
-registerProxyRoutes(app, server);
+// ─── Proxy hacia microservicios (HTTP + WebSocket) ───────────────────────────
+registerProxyRoutes(app, server);   // ← server pasado para habilitar WS upgrade
 
+// ─── 404 ──────────────────────────────────────────────────────────────────────
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -89,6 +115,7 @@ app.use((req, res) => {
   });
 });
 
+// ─── Error handler global ─────────────────────────────────────────────────────
 app.use((err, req, res, next) => {
   logger.error('Error no manejado en gateway', {
     error:     err.message,
@@ -113,28 +140,38 @@ app.use((err, req, res, next) => {
   });
 });
 
+// ─── Inicio del servidor ──────────────────────────────────────────────────────
 if (process.env.NODE_ENV !== 'test') {
-  // ✅ server.listen en lugar de app.listen — necesario para WebSocket
-  server.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, '0.0.0.0', () => {   // ← server.listen en lugar de app.listen
+    const startTime = new Date().toLocaleString('es-AR', {
+      timeZone: TZ,
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false,
+    }).replace(',', '');
+
     console.log('');
     console.log('╔══════════════════════════════════════╗');
     console.log('║        🚪 MichiMix Gateway           ║');
     console.log(`║  Puerto : ${PORT}                       ║`);
     console.log(`║  Entorno: ${(process.env.NODE_ENV || 'development').padEnd(26)}║`);
+    console.log(`║  Zona   : UTC-3 (Argentina)          ║`);
     console.log('╚══════════════════════════════════════╝');
     console.log('');
+    console.log(`  Inicio  : ${startTime}`);
+    console.log('');
     console.log('Servicios registrados:');
-    console.log(`  /api/auth        → ${process.env.AUTH_SERVICE_URL}`);
-    console.log(`  /api/users       → ${process.env.AUTH_SERVICE_URL}`);
-    console.log(`  /api/orders      → ${process.env.ORDER_SERVICE_URL}`);
-    console.log(`  /api/stock       → ${process.env.STOCK_SERVICE_URL}`);
-    console.log(`  /api/inventory   → ${process.env.INVENTORY_SERVICE_URL}`);
-    console.log(`  /api/factory     → ${process.env.FACTORY_SERVICE_URL}`);
-    console.log(`  /api/production  → ${process.env.PRODUCTION_SERVICE_URL}`);
-    console.log(`  /api/logistics   → ${process.env.LOGISTICS_SERVICE_URL}`);
-    console.log(`  /api/remitos     → ${process.env.REMITO_SERVICE_URL}`);
-    console.log(`  /api/notifications → ${process.env.NOTIFICATION_SERVICE_URL}`);
-    console.log(`  /notifications   → ${process.env.NOTIFICATION_SERVICE_URL} (WebSocket)`);
+    console.log(`  /api/auth          → ${process.env.AUTH_SERVICE_URL          || 'http://localhost:3001'}`);
+    console.log(`  /api/users         → ${process.env.AUTH_SERVICE_URL          || 'http://localhost:3001'}`);
+    console.log(`  /api/orders        → ${process.env.ORDER_SERVICE_URL         || 'http://localhost:3002'}`);
+    console.log(`  /api/stock         → ${process.env.STOCK_SERVICE_URL         || 'http://localhost:3008'}`);
+    console.log(`  /api/inventory     → ${process.env.INVENTORY_SERVICE_URL     || 'http://localhost:3003'}`);
+    console.log(`  /api/factory       → ${process.env.FACTORY_SERVICE_URL       || 'http://localhost:3009'}`);
+    console.log(`  /api/production    → ${process.env.PRODUCTION_SERVICE_URL    || 'http://localhost:3004'}`);
+    console.log(`  /api/logistics     → ${process.env.LOGISTICS_SERVICE_URL     || 'http://localhost:3005'}`);
+    console.log(`  /api/remitos       → ${process.env.REMITO_SERVICE_URL        || 'http://localhost:3011'}`);
+    console.log(`  /api/notifications → ${process.env.NOTIFICATION_SERVICE_URL  || 'http://localhost:3010'}`);
+    console.log(`  ws://             → ${process.env.NOTIFICATION_SERVICE_URL   || 'http://localhost:3010'} (WebSocket /notifications)`);
     console.log('');
   });
 }

@@ -156,7 +156,6 @@ const SellerOrders = () => {
   const processedOrders = useMemo(() => {
     let list = [...orders];
 
-    // Búsqueda texto
     if (searchTerm) {
       const q = searchTerm.toLowerCase();
       list = list.filter(o =>
@@ -165,45 +164,37 @@ const SellerOrders = () => {
       );
     }
 
-    // Filtro estado
     if (filters.status) list = list.filter(o => o.status === filters.status);
-
-    // Filtro pago
     if (filters.payment) list = list.filter(o => o.payment_method === filters.payment);
 
-    // Filtro B.Caramelo
     if (filters.bolsa) {
       list = list.filter(o => {
         const s = bolsaStatus(o);
-        if (filters.bolsa === 'con')   return s === 'con';
-        if (filters.bolsa === 'sin')   return s === 'sin';
-        if (filters.bolsa === 'none')  return s === null;
+        if (filters.bolsa === 'con')  return s === 'con';
+        if (filters.bolsa === 'sin')  return s === 'sin';
+        if (filters.bolsa === 'none') return s === null;
         return true;
       });
     }
 
-    // Filtro fecha desde
     if (filters.dateFrom) {
       const from = new Date(filters.dateFrom);
       from.setHours(0, 0, 0, 0);
       list = list.filter(o => new Date(o.created_at) >= from);
     }
 
-    // Filtro fecha hasta
     if (filters.dateTo) {
       const to = new Date(filters.dateTo);
       to.setHours(23, 59, 59, 999);
       list = list.filter(o => new Date(o.created_at) <= to);
     }
 
-    // Ordenamiento
     list.sort((a, b) => {
       let av = a[sortConfig.key], bv = b[sortConfig.key];
-      if (sortConfig.key === 'total')       { av = parseFloat(av||0); bv = parseFloat(bv||0); }
+      if (sortConfig.key === 'total')           { av = parseFloat(av||0); bv = parseFloat(bv||0); }
       else if (sortConfig.key === 'created_at') { av = new Date(av); bv = new Date(bv); }
       else if (sortConfig.key === 'payment_method') { av = (av||'').toLowerCase(); bv = (bv||'').toLowerCase(); }
-      else if (sortConfig.key === 'bolsa')  {
-        // orden: con → sin → null
+      else if (sortConfig.key === 'bolsa') {
         const rank = { con: 0, sin: 1, null: 2 };
         av = rank[bolsaStatus(a) ?? 'null'] ?? 2;
         bv = rank[bolsaStatus(b) ?? 'null'] ?? 2;
@@ -223,11 +214,11 @@ const SellerOrders = () => {
 
   // ── Chips activos ──
   const activeChips = [
-    filters.status   && { key: 'status',  label: `Estado: ${filters.status}` },
-    filters.payment  && { key: 'payment', label: `Pago: ${PAYMENT_METHODS[filters.payment]?.label}` },
-    filters.bolsa    && { key: 'bolsa',   label: filters.bolsa === 'con' ? '🍬 Con B.C.' : filters.bolsa === 'sin' ? 'Sin B.C.' : 'Sin elegibles' },
-    filters.dateFrom && { key: 'dateFrom',label: `Desde: ${new Date(filters.dateFrom).toLocaleDateString('es-AR')}` },
-    filters.dateTo   && { key: 'dateTo',  label: `Hasta: ${new Date(filters.dateTo).toLocaleDateString('es-AR')}` },
+    filters.status   && { key: 'status',   label: `Estado: ${filters.status}` },
+    filters.payment  && { key: 'payment',  label: `Pago: ${PAYMENT_METHODS[filters.payment]?.label}` },
+    filters.bolsa    && { key: 'bolsa',    label: filters.bolsa === 'con' ? '🍬 Con B.C.' : filters.bolsa === 'sin' ? 'Sin B.C.' : 'Sin elegibles' },
+    filters.dateFrom && { key: 'dateFrom', label: `Desde: ${new Date(filters.dateFrom).toLocaleDateString('es-AR')}` },
+    filters.dateTo   && { key: 'dateTo',   label: `Hasta: ${new Date(filters.dateTo).toLocaleDateString('es-AR')}` },
   ].filter(Boolean);
 
   const SortableHeader = ({ column, label, className = '' }) => {
@@ -310,7 +301,6 @@ const SellerOrders = () => {
         {showFilters && (
           <div className="mb-4 p-4 bg-white rounded-2xl border-2 border-blue-100 shadow-sm">
             <div className="flex flex-wrap gap-3">
-              {/* Estado */}
               <FilterSelect
                 value={filters.status}
                 onChange={v => setFilter('status', v)}
@@ -327,19 +317,17 @@ const SellerOrders = () => {
                   { value: 'CANCELADO',  label: '🔴 Cancelado'      },
                 ]}
               />
-              {/* Pago */}
               <FilterSelect
                 value={filters.payment}
                 onChange={v => setFilter('payment', v)}
                 icon={Banknote}
                 options={[
-                  { value: '',            label: '— Pago —'       },
-                  { value: 'EFECTIVO',      label: 'Efectivo'     },
-                  { value: 'CHEQUE',        label: 'Cheque'       },
-                  { value: 'TRANSFERENCIA', label: 'Transferencia'},
+                  { value: '',              label: '— Pago —'       },
+                  { value: 'EFECTIVO',      label: 'Efectivo'       },
+                  { value: 'CHEQUE',        label: 'Cheque'         },
+                  { value: 'TRANSFERENCIA', label: 'Transferencia'  },
                 ]}
               />
-              {/* B.Caramelo */}
               <FilterSelect
                 value={filters.bolsa}
                 onChange={v => setFilter('bolsa', v)}
@@ -351,7 +339,6 @@ const SellerOrders = () => {
                   { value: 'none', label: 'No aplica'      },
                 ]}
               />
-              {/* Fecha desde */}
               <div className="relative">
                 <Calendar size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                 <input type="date" value={filters.dateFrom}
@@ -359,7 +346,6 @@ const SellerOrders = () => {
                   title="Desde"
                   className="h-10 pl-9 pr-3 border-2 border-gray-200 rounded-xl bg-white text-sm focus:outline-none focus:border-blue-400 transition-all text-gray-700 font-medium cursor-pointer" />
               </div>
-              {/* Fecha hasta */}
               <div className="relative">
                 <Calendar size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                 <input type="date" value={filters.dateTo}

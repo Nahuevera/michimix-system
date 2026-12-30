@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { inventoryService } from '../../services/api';
 import { logger } from '../../utils/logger';
+import { formatDate } from '../../utils/DateUtils';
 
 const AdminStockReports = () => {
   const [reports, setReports] = useState([]);
@@ -267,7 +268,7 @@ const AdminStockReports = () => {
                       <div className="p-2.5 bg-purple-50 rounded-lg hidden sm:block">
                         <p className="text-[10px] text-gray-500 mb-0.5">Fecha</p>
                         <p className="text-xs font-semibold text-gray-900">
-                          {new Date(report.created_at).toLocaleDateString('es-AR')}
+                          {formatDate(report.created_at)}
                         </p>
                       </div>
                     </div>
@@ -276,9 +277,9 @@ const AdminStockReports = () => {
                   {isExpanded && (
                     <div className="px-4 pb-4 border-t border-gray-100 pt-3 space-y-3">
                       <div className="flex items-center justify-between text-xs text-gray-500">
-                        <span>Fecha: {new Date(report.created_at).toLocaleDateString('es-AR')}</span>
+                        <span>Fecha: {formatDate(report.created_at)}</span>
                         {report.reviewed_at && (
-                          <span>Revisado: {new Date(report.reviewed_at).toLocaleDateString('es-AR')}</span>
+                          <span>Revisado: {formatDate(report.reviewed_at)}</span>
                         )}
                       </div>
                       {report.notes && (

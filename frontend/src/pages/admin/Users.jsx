@@ -10,18 +10,19 @@ import { logger } from '../../utils/logger';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
 
 const Users = () => {
-  const [users, setUsers]           = useState([]);
-  const [loading, setLoading]       = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterRole, setFilterRole] = useState('all');
-  const [showModal, setShowModal]   = useState(false);
-  const [modalMode, setModalMode]   = useState('create');
+  const [users, setUsers]               = useState([]);
+  const [loading, setLoading]           = useState(true);
+  const [searchTerm, setSearchTerm]     = useState('');
+  const [filterRole, setFilterRole]     = useState('all');
+  const [showModal, setShowModal]       = useState(false);
+  const [modalMode, setModalMode]       = useState('create');
   const [selectedUser, setSelectedUser] = useState(null);
-  const [toast, setToast]           = useState(null);
-  const [expandedRow, setExpandedRow] = useState(null);
-  const [sortConfig, setSortConfig] = useState({ key: 'created_at', direction: 'desc' });
+  const [toast, setToast]               = useState(null);
+  const [expandedRow, setExpandedRow]   = useState(null);
+  const [sortConfig, setSortConfig]     = useState({ key: 'created_at', direction: 'desc' });
   const [confirmModal, setConfirmModal] = useState(null);
-  const [stats, setStats]           = useState({ total: 0, admins: 0, sellers: 0, factory: 0, logistics: 0 });
+  // ✅ Sin logistics
+  const [stats, setStats] = useState({ total: 0, admins: 0, sellers: 0, factory: 0 });
 
   useEffect(() => { loadUsers(); }, []);
 
@@ -32,11 +33,10 @@ const Users = () => {
       const allUsers = response.data.users || [];
       setUsers(allUsers);
       setStats({
-        total:    allUsers.length,
-        admins:   allUsers.filter(u => u.role === 'ADMIN').length,
-        sellers:  allUsers.filter(u => u.role === 'SELLER').length,
-        factory:  allUsers.filter(u => u.role === 'FACTORY').length,
-        logistics: allUsers.filter(u => u.role === 'LOGISTICS').length,
+        total:   allUsers.length,
+        admins:  allUsers.filter(u => u.role === 'ADMIN').length,
+        sellers: allUsers.filter(u => u.role === 'SELLER').length,
+        factory: allUsers.filter(u => u.role === 'FACTORY').length,
       });
     } catch (error) {
       logger.error('Error loading users:', error);
@@ -46,8 +46,8 @@ const Users = () => {
     }
   };
 
-  const handleCreate = () => { setSelectedUser(null); setModalMode('create'); setShowModal(true); };
-  const handleEdit   = (user) => { setSelectedUser(user); setModalMode('edit'); setShowModal(true); };
+  const handleCreate    = () => { setSelectedUser(null); setModalMode('create'); setShowModal(true); };
+  const handleEdit      = (user) => { setSelectedUser(user); setModalMode('edit'); setShowModal(true); };
 
   const handleDeleteClick = (user) => {
     setConfirmModal({
@@ -85,22 +85,21 @@ const Users = () => {
   };
 
   const getRoleConfig = (role) => ({
-    ADMIN:    { gradient: 'from-red-500 to-red-600',    bg: 'from-red-50 to-red-100',      icon: Shield,    label: 'Administrador' },
-    SELLER:   { gradient: 'from-blue-500 to-blue-600',  bg: 'from-blue-50 to-blue-100',    icon: Briefcase, label: 'Vendedor'      },
-    FACTORY:  { gradient: 'from-purple-500 to-purple-600', bg: 'from-purple-50 to-purple-100', icon: UserIcon, label: 'Fábrica'   },
-    LOGISTICS:{ gradient: 'from-green-500 to-green-600', bg: 'from-green-50 to-green-100', icon: Truck,     label: 'Logística'    },
+    ADMIN:   { gradient: 'from-red-500 to-red-600',      bg: 'from-red-50 to-red-100',      icon: Shield,    label: 'Administrador' },
+    SELLER:  { gradient: 'from-blue-500 to-blue-600',    bg: 'from-blue-50 to-blue-100',    icon: Briefcase, label: 'Vendedor'      },
+    FACTORY: { gradient: 'from-purple-500 to-purple-600', bg: 'from-purple-50 to-purple-100', icon: UserIcon, label: 'Fábrica'      },
   }[role] || { gradient: 'from-blue-500 to-blue-600', bg: 'from-blue-50 to-blue-100', icon: Briefcase, label: 'Vendedor' });
 
-  let processedUsers = users.filter(user => {
-    return user.email.toLowerCase().includes(searchTerm.toLowerCase()) &&
-           (filterRole === 'all' || user.role === filterRole);
-  });
+  let processedUsers = users.filter(user =>
+    user.email.toLowerCase().includes(searchTerm.toLowerCase()) &&
+    (filterRole === 'all' || user.role === filterRole)
+  );
 
   if (sortConfig.key) {
     processedUsers = [...processedUsers].sort((a, b) => {
       let aValue = a[sortConfig.key];
       let bValue = b[sortConfig.key];
-      if (['created_at','last_login'].includes(sortConfig.key)) { aValue = new Date(aValue || 0); bValue = new Date(bValue || 0); }
+      if (['created_at', 'last_login'].includes(sortConfig.key)) { aValue = new Date(aValue || 0); bValue = new Date(bValue || 0); }
       else if (typeof aValue === 'string') { aValue = aValue.toLowerCase(); bValue = bValue.toLowerCase(); }
       return aValue < bValue ? (sortConfig.direction === 'asc' ? -1 : 1)
            : aValue > bValue ? (sortConfig.direction === 'asc' ?  1 : -1) : 0;
@@ -185,27 +184,59 @@ const Users = () => {
           </div>
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
-          {[
-            { label: 'Total',      value: stats.total,    icon: UsersIcon, color: 'gray'   },
-            { label: 'Admins',     value: stats.admins,   icon: Shield,    color: 'red'    },
-            { label: 'Vendedores', value: stats.sellers,  icon: Briefcase, color: 'blue'   },
-            { label: 'Fábrica',    value: stats.factory,  icon: UserIcon,  color: 'purple' },
-            { label: 'Logística',  value: stats.logistics,icon: Truck,     color: 'green'  },
-          ].map(({ label, value, icon: Icon, color }) => (
-            <div key={label} className="relative overflow-hidden rounded-2xl bg-white shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
-              <div className={`absolute inset-0 bg-gradient-to-br from-${color}-500 to-${color}-600 opacity-5`} />
-              <div className="relative p-4">
-                <div className={`p-2 rounded-lg bg-gradient-to-br from-${color}-500 to-${color}-600 shadow-md inline-block mb-2`}>
-                  <Icon size={18} className="text-white" />
-                </div>
-                <p className="text-sm font-medium text-gray-600 mb-1">{label}</p>
-                <p className={`text-2xl font-bold text-${color === 'gray' ? 'gray-900' : `${color}-600`}`}>{value}</p>
+        {/* ✅ Stats Cards — 4 columnas, Total con clases hardcodeadas para que Tailwind no las purgue */}
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          {/* Total — hardcoded para evitar purga de clases gray */}
+          <div className="relative overflow-hidden rounded-2xl bg-white shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
+            <div className="absolute inset-0 bg-gradient-to-br from-gray-500 to-gray-600 opacity-5" />
+            <div className="relative p-4">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-gray-500 to-gray-600 shadow-md inline-block mb-2">
+                <UsersIcon size={18} className="text-white" />
               </div>
-              <div className={`h-1 bg-gradient-to-r from-${color}-500 to-${color}-600`} />
+              <p className="text-sm font-medium text-gray-600 mb-1">Total</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
             </div>
-          ))}
+            <div className="h-1 bg-gradient-to-r from-gray-500 to-gray-600" />
+          </div>
+
+          {/* Admins */}
+          <div className="relative overflow-hidden rounded-2xl bg-white shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
+            <div className="absolute inset-0 bg-gradient-to-br from-red-500 to-red-600 opacity-5" />
+            <div className="relative p-4">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-red-500 to-red-600 shadow-md inline-block mb-2">
+                <Shield size={18} className="text-white" />
+              </div>
+              <p className="text-sm font-medium text-gray-600 mb-1">Admins</p>
+              <p className="text-2xl font-bold text-red-600">{stats.admins}</p>
+            </div>
+            <div className="h-1 bg-gradient-to-r from-red-500 to-red-600" />
+          </div>
+
+          {/* Vendedores */}
+          <div className="relative overflow-hidden rounded-2xl bg-white shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-blue-600 opacity-5" />
+            <div className="relative p-4">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 shadow-md inline-block mb-2">
+                <Briefcase size={18} className="text-white" />
+              </div>
+              <p className="text-sm font-medium text-gray-600 mb-1">Vendedores</p>
+              <p className="text-2xl font-bold text-blue-600">{stats.sellers}</p>
+            </div>
+            <div className="h-1 bg-gradient-to-r from-blue-500 to-blue-600" />
+          </div>
+
+          {/* Fábrica */}
+          <div className="relative overflow-hidden rounded-2xl bg-white shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
+            <div className="absolute inset-0 bg-gradient-to-br from-purple-500 to-purple-600 opacity-5" />
+            <div className="relative p-4">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-purple-500 to-purple-600 shadow-md inline-block mb-2">
+                <UserIcon size={18} className="text-white" />
+              </div>
+              <p className="text-sm font-medium text-gray-600 mb-1">Fábrica</p>
+              <p className="text-2xl font-bold text-purple-600">{stats.factory}</p>
+            </div>
+            <div className="h-1 bg-gradient-to-r from-purple-500 to-purple-600" />
+          </div>
         </div>
 
         {/* Search and Filter */}
@@ -216,13 +247,13 @@ const Users = () => {
               placeholder="Buscar por email..."
               className="w-full pl-12 pr-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all shadow-sm" />
           </div>
+          {/* ✅ Sin opción Logística */}
           <select value={filterRole} onChange={(e) => setFilterRole(e.target.value)}
             className="px-4 py-3 bg-white border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent shadow-sm font-medium text-gray-700">
             <option value="all">Todos los roles</option>
             <option value="ADMIN">Administradores</option>
             <option value="SELLER">Vendedores</option>
             <option value="FACTORY">Fábrica</option>
-            <option value="LOGISTICS">Logística</option>
           </select>
         </div>
 
@@ -257,10 +288,10 @@ const Users = () => {
                 <thead className="bg-gradient-to-r from-gray-50 to-gray-100 border-b-2 border-gray-200">
                   <tr>
                     <th className="px-6 py-4 w-12" />
-                    <SortableHeader column="email"      label="Email"          className="text-left" />
-                    <SortableHeader column="role"       label="Rol"            className="text-left" />
-                    <SortableHeader column="last_login" label="Último Acceso"  className="text-left" />
-                    <SortableHeader column="created_at" label="Registrado"     className="text-left" />
+                    <SortableHeader column="email"      label="Email"         className="text-left" />
+                    <SortableHeader column="role"       label="Rol"           className="text-left" />
+                    <SortableHeader column="last_login" label="Último Acceso" className="text-left" />
+                    <SortableHeader column="created_at" label="Registrado"    className="text-left" />
                     <th className="px-6 py-4 text-center text-xs font-bold text-gray-700 uppercase">Estado</th>
                     <th className="px-6 py-4 text-center text-xs font-bold text-gray-700 uppercase">Acciones</th>
                   </tr>
@@ -358,11 +389,9 @@ const Users = () => {
                                     <div className="flex justify-between"><span className="text-gray-600">Último acceso:</span><span>{user.last_login ? new Date(user.last_login).toLocaleDateString('es-AR') : 'Nunca'}</span></div>
                                     <div className="flex justify-between items-center">
                                       <span className="text-gray-600">Estado:</span>
-                                      {user.active ? (
-                                        <span className="flex items-center space-x-1 text-green-600 font-bold text-xs"><CheckCircle size={12} /><span>Activo</span></span>
-                                      ) : (
-                                        <span className="flex items-center space-x-1 text-red-600 font-bold text-xs"><XCircle size={12} /><span>Inactivo</span></span>
-                                      )}
+                                      {user.active
+                                        ? <span className="flex items-center space-x-1 text-green-600 font-bold text-xs"><CheckCircle size={12} /><span>Activo</span></span>
+                                        : <span className="flex items-center space-x-1 text-red-600 font-bold text-xs"><XCircle size={12} /><span>Inactivo</span></span>}
                                     </div>
                                   </div>
                                 </div>
@@ -431,15 +460,11 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
   };
 
   return (
-    <div
-      className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
+    <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
       style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
-      onClick={onClose}
-    >
-      <div
-        className="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl max-h-[93vh] overflow-hidden shadow-2xl flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
+      onClick={onClose}>
+      <div className="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl max-h-[93vh] overflow-hidden shadow-2xl flex flex-col"
+        onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-center pt-3 sm:hidden flex-shrink-0"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
         <div className="bg-gradient-to-r from-red-500 to-red-600 p-6 text-white flex-shrink-0">
           <div className="flex justify-between items-center">
@@ -453,7 +478,7 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="overflow-y-auto flex-1" autoComplete="off">
           <div className="p-6 space-y-6">
             {error && (
               <div className="p-4 bg-red-50 border-2 border-red-200 rounded-xl flex items-center space-x-3">
@@ -538,11 +563,11 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">Tipo de Rol <span className="text-red-500">*</span></label>
+                  {/* ✅ Sin Logística */}
                   <select value={formData.role} onChange={(e) => setFormData({...formData, role: e.target.value})}
                     className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all font-medium text-gray-700" required>
                     <option value="SELLER">Vendedor</option>
                     <option value="FACTORY">Fábrica</option>
-                    <option value="LOGISTICS">Logística</option>
                     <option value="ADMIN">Administrador</option>
                   </select>
                 </div>
@@ -550,9 +575,11 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
                   <label className="block text-sm font-semibold text-gray-700 mb-2">Email <span className="text-red-500">*</span></label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                    {/* autocomplete="off" es ignorado por Chrome; usar valor no reconocido lo evita */}
                     <input type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})}
                       className="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all disabled:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-500"
-                      placeholder="usuario@michimix.com" required disabled={mode === 'edit'} />
+                      placeholder="usuario@michimix.com" required disabled={mode === 'edit'}
+                      autoComplete="new-email" />
                   </div>
                   {mode === 'edit' && <p className="text-xs text-gray-400 mt-1">El email no se puede modificar</p>}
                 </div>
@@ -562,10 +589,12 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
                     <label className="block text-sm font-semibold text-gray-700 mb-2">Contraseña <span className="text-red-500">*</span></label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                      {/* new-password es el único valor que Chrome respeta para evitar autofill */}
                       <input type={showPassword ? 'text' : 'password'} value={formData.password}
                         onChange={(e) => setFormData({...formData, password: e.target.value})}
                         className="w-full pl-10 pr-12 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
-                        placeholder="••••••••" required minLength={6} />
+                        placeholder="••••••••" required minLength={6}
+                        autoComplete="new-password" />
                       <button type="button" onClick={() => setShowPassword(!showPassword)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -590,12 +619,12 @@ const UserModal = ({ mode, user, onClose, onSuccess, showToast }) => {
                 )}
               </div>
 
+              {/* ✅ Leyenda de roles sin Logística */}
               <div className="mt-4 p-4 bg-gradient-to-br from-gray-50 to-red-50 rounded-xl border-2 border-gray-100">
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="grid grid-cols-3 gap-2 text-xs">
                   <p className="text-gray-600"><strong className="text-red-600">Admin:</strong> Acceso completo</p>
                   <p className="text-gray-600"><strong className="text-blue-600">Vendedor:</strong> Órdenes y clientes</p>
                   <p className="text-gray-600"><strong className="text-purple-600">Fábrica:</strong> Producción</p>
-                  <p className="text-gray-600"><strong className="text-green-600">Logística:</strong> Envíos</p>
                 </div>
               </div>
             </div>

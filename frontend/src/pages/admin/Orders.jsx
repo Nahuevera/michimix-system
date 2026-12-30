@@ -9,6 +9,7 @@ import {
 import { orderService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import RemitoGenerator from './RemitoGenerator';
+import { formatDate, formatLongDateTime } from '../../utils/DateUtils';
 
 // ─── Constantes ───────────────────────────────────────────────
 const PAYMENT_CFG = {
@@ -257,8 +258,8 @@ const Orders = () => {
     filters.status   && { key: 'status',  label: `Estado: ${filters.status}` },
     filters.payment  && { key: 'payment', label: `Pago: ${PAYMENT_CFG[filters.payment]?.label}` },
     filters.bolsa    && { key: 'bolsa',   label: filters.bolsa === 'con' ? '🍬 Con B.C.' : filters.bolsa === 'sin' ? 'Sin B.C.' : 'Sin elegibles' },
-    filters.dateFrom && { key: 'dateFrom',label: `Desde: ${new Date(filters.dateFrom).toLocaleDateString('es-AR')}` },
-    filters.dateTo   && { key: 'dateTo',  label: `Hasta: ${new Date(filters.dateTo).toLocaleDateString('es-AR')}` },
+    filters.dateFrom && { key: 'dateFrom',label: `Desde: ${formatDate(filters.dateFrom + 'T12:00:00')}` },
+    filters.dateTo   && { key: 'dateTo',  label: `Hasta: ${formatDate(filters.dateTo + 'T12:00:00')}` },
   ].filter(Boolean);
 
   const SortableHeader = ({ column, label, className = '' }) => {
@@ -452,7 +453,7 @@ const Orders = () => {
                               <p className="text-sm text-gray-500">{order.customer_email}</p>
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-600">
-                              {new Date(order.created_at).toLocaleDateString('es-AR', { year: 'numeric', month: 'short', day: 'numeric' })}
+                              {formatDate(order.created_at)}
                             </td>
                             <td className="px-6 py-4 text-right">
                               <span className="text-lg font-bold text-gray-900">${parseFloat(order.total).toLocaleString('es-AR')}</span>
@@ -672,7 +673,7 @@ const OrderDetailModal = ({ order, onClose }) => {
                 {bs === 'con' && <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-bold bg-amber-400/30 text-amber-100 border border-amber-300/40">🍬 Con B.C.</span>}
               </div>
               <p className="text-blue-100 text-sm">
-                {new Date(order.created_at).toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                {formatLongDateTime(order.created_at)}
               </p>
             </div>
             <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg transition-colors"><X size={24} /></button>

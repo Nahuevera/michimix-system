@@ -9,7 +9,6 @@ import { orderService, inventoryService, factoryService } from '../../services/a
 import { logger } from '../../utils/logger';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-
 /* ─────────────────────────────
    STAT CARD
 ───────────────────────────── */
@@ -100,17 +99,18 @@ const Dashboard = () => {
         icon: ShoppingCart,
       })));
 
-      // Construir trend últimos 7 días
+      // Construir trend últimos 7 días en hora argentina
+      const TZ_AR = 'America/Argentina/Buenos_Aires';
       const last7 = {};
       const today = new Date();
       for (let i = 6; i >= 0; i--) {
         const d = new Date(today);
         d.setDate(d.getDate() - i);
-        const k = d.toLocaleDateString('es-AR', { month: 'short', day: 'numeric' });
+        const k = d.toLocaleDateString('es-AR', { timeZone: TZ_AR, month: 'short', day: 'numeric' });
         last7[k] = { date: k, ventas: 0, ordenes: 0 };
       }
       (recentOrders.orders || []).forEach(o => {
-        const k = new Date(o.created_at).toLocaleDateString('es-AR', { month: 'short', day: 'numeric' });
+        const k = new Date(o.created_at).toLocaleDateString('es-AR', { timeZone: TZ_AR, month: 'short', day: 'numeric' });
         if (last7[k]) { last7[k].ventas += parseFloat(o.total || 0); last7[k].ordenes += 1; }
       });
       setSalesTrend(Object.values(last7));
@@ -162,7 +162,8 @@ const Dashboard = () => {
             <p className="text-xs sm:text-sm text-gray-400 mt-0.5 capitalize">
               {new Date().toLocaleDateString('es-AR', {
                 timeZone: 'America/Argentina/Buenos_Aires',
-                weekday: 'long', day: 'numeric', month: 'long'
+                weekday: 'long', day: 'numeric', month: 'long',
+                hour12: false,
               })}
             </p>
           </div>

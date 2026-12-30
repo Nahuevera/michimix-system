@@ -264,7 +264,7 @@ drawHeader(doc, remitoData, pageType) {
         currentX = 40;
 
         // Kg
-        const weight = item.weight_kg || '-';
+        const weight = item.weight_kg || item.weight|| '-';
         doc.text(weight.toString(), currentX, currentY + 6, {
           width: colWidths[0],
           align: 'center'

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { FileText, Download, X } from 'lucide-react';
 import { remitoService } from '../../services/api';
 import { logger } from '../../utils/logger';
@@ -17,15 +17,56 @@ function fechaInputHoy() {
   }).format(new Date());
 }
 
+// Extrae el número de kg de un string como "4kg", "8 kg", "16KG", etc.
+function parseWeightKg(weightStr) {
+  if (!weightStr) return 0;
+  const num = parseFloat(weightStr);
+  return isNaN(num) ? 0 : num;
+}
+
+// Calcula el total de kilos: suma de (peso_kg × cantidad) por ítem
+function calcTotalKilos(items) {
+  if (!items || items.length === 0) return '0';
+  const total = items.reduce((sum, item) => {
+    const kg  = parseWeightKg(item.weight_kg || item.weight);
+    const qty = parseInt(item.quantity) || 0;
+    return sum + kg * qty;
+  }, 0);
+  // Sin decimales si es entero, con 2 si tiene fracción
+  return total % 1 === 0 ? total.toString() : total.toFixed(2);
+}
+
+// Calcula el total de bultos: suma de cantidades de todos los ítems
+function calcTotalBultos(items) {
+  if (!items || items.length === 0) return '0';
+  return items.reduce((sum, item) => sum + (parseInt(item.quantity) || 0), 0).toString();
+}
+
 const RemitoGenerator = ({ order, onClose, onSuccess, showToast }) => {
   const [generating, setGenerating] = useState(false);
   const [remitoData, setRemitoData] = useState({
-    numeroRemito: '',
-    fecha: fechaArgentinaHoy(),
+    numeroRemito:  '',
+    fecha:         fechaArgentinaHoy(),
     observaciones: '',
-    bultos: '',
-    totalKilos: ''
+    bultos:        '',
+    totalKilos:    '',
   });
+
+  // Calcular kilos, bultos y observaciones cuando order.items esté disponible.
+  // useEffect garantiza que se ejecuta después del primer render, cuando los items ya están cargados.
+  useEffect(() => {
+    if (!order) return;
+    if (order.items?.length > 0) {
+      const s = order.items[0];
+      logger.info('[Remito] item weight fields:', { weight: s.weight, weight_kg: s.weight_kg });
+    }
+    setRemitoData(prev => ({
+      ...prev,
+      observaciones: order.notes || '',
+      bultos:        calcTotalBultos(order.items),
+      totalKilos:    calcTotalKilos(order.items),
+    }));
+  }, [order]);
 
   const previewNumero = remitoData.numeroRemito
     || `R-${order.order_number?.replace('ORD-', '') || ''}-${fechaInputHoy().replace(/-/g, '')}`;
@@ -157,7 +198,7 @@ const RemitoGenerator = ({ order, onClose, onSuccess, showToast }) => {
                 <tbody>
                   {order.items?.map((item, index) => (
                     <tr key={index} className="hover:bg-gray-50">
-                      <td className="border border-gray-300 px-2 py-2 text-xs text-center">{item.weight_kg || '-'}</td>
+                      <td className="border border-gray-300 px-2 py-2 text-xs text-center">{item.weight_kg || item.weight || '-'}</td>
                       <td className="border border-gray-300 px-2 py-2 text-xs font-mono">{item.sku}</td>
                       <td className="border border-gray-300 px-2 py-2 text-xs">{item.product_name}</td>
                       <td className="border border-gray-300 px-2 py-2 text-xs text-center font-bold">{item.quantity}</td>
@@ -183,26 +224,27 @@ const RemitoGenerator = ({ order, onClose, onSuccess, showToast }) => {
             {/* Totales y Observaciones */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div className="space-y-3">
+                {/* ✅ Total kilos: autocalculado, editable */}
                 <div className="flex items-center gap-3">
                   <span className="text-sm font-semibold w-36">Total kilos:</span>
                   <input
                     type="text"
                     value={remitoData.totalKilos}
                     onChange={(e) => setRemitoData({...remitoData, totalKilos: e.target.value})}
-                    placeholder="0"
                     className="border-b border-gray-300 px-2 py-1 text-sm w-24 focus:outline-none focus:border-purple-500"
                   />
                 </div>
+                {/* ✅ Bultos: autocalculado, editable */}
                 <div className="flex items-center gap-3">
                   <span className="text-sm font-semibold w-36">Cant. Bultos:</span>
                   <input
                     type="text"
                     value={remitoData.bultos}
                     onChange={(e) => setRemitoData({...remitoData, bultos: e.target.value})}
-                    placeholder="0"
                     className="border-b border-gray-300 px-2 py-1 text-sm w-24 focus:outline-none focus:border-purple-500"
                   />
                 </div>
+                {/* ✅ Observaciones: prellenadas con order.notes, editables */}
                 <div>
                   <div className="text-sm font-semibold mb-1">Observaciones:</div>
                   <textarea

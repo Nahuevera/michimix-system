@@ -8,7 +8,9 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD || 'michimix_password',
   waitForConnections: true,
   connectionLimit: 10,
-  queueLimit: 0
+  queueLimit: 0,
+    timezone: "z",          // America/Argentina/Buenos_Aires — NOW() y timestamps en hora AR
+
 });
 
 pool.getConnection()

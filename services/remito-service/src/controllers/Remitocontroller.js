@@ -61,11 +61,14 @@ class RemitoController {
       }
 
       const remitoNumber   = remito_data?.numeroRemito || await this.generateRemitoNumber(orderData.id, orderData.order_number);
+
+      // ✅ totalKilos y bultos: usa lo que calculó el frontend; si no vienen, calcula en backend
       const finalRemitoData = {
         numeroRemito:  remitoNumber,
         fecha:         remito_data?.fecha || fechaArgentina(),
-        observaciones: remito_data?.observaciones || '',
-        bultos:        remito_data?.bultos || '',
+        observaciones: remito_data?.observaciones ?? orderData.notes ?? '',
+        bultos:        remito_data?.bultos   !== undefined ? remito_data.bultos   : this.estimateBultos(orderData.items),
+        totalKilos:    remito_data?.totalKilos !== undefined ? remito_data.totalKilos : this.calculateTotalKilos(orderData.items),
       };
 
       const generator = new RemitoGenerator();
@@ -116,6 +119,7 @@ class RemitoController {
             customer_email:   orderData.customer_email,
             customer_phone:   orderData.customer_phone,
             shipping_address: orderData.shipping_address,
+            notes:            orderData.notes,
             total:            orderData.total,
             subtotal:         orderData.subtotal,
             items_count:      orderData.items?.length || 0
@@ -140,17 +144,29 @@ class RemitoController {
     return `R-${base}-${dd}${mm}${yyyy}`;
   }
 
+  // ✅ Parsea el peso desde strings como "4kg", "8 kg", "16KG", "4.5kg"
+  // Igual que el frontend: parseFloat("4kg") = 4
+  parseWeightKg(weightStr) {
+    if (!weightStr) return 0;
+    const num = parseFloat(weightStr);
+    return isNaN(num) ? 0 : num;
+  }
+
+  // ✅ Total de kilos = suma de (peso_kg × cantidad) por ítem
   calculateTotalKilos(items) {
     if (!items || items.length === 0) return '0';
     const total = items.reduce((sum, item) => {
-      return sum + (parseFloat(item.weight_kg || 0) * parseInt(item.quantity || 0));
+      const kg  = this.parseWeightKg(item.weight_kg || item.weight);
+      const qty = parseInt(item.quantity) || 0;
+      return sum + kg * qty;
     }, 0);
-    return total.toFixed(2);
+    return total % 1 === 0 ? total.toString() : total.toFixed(2);
   }
 
+  // ✅ Bultos = suma de cantidades de todos los ítems
   estimateBultos(items) {
     if (!items || items.length === 0) return '0';
-    return items.reduce((sum, item) => sum + parseInt(item.quantity || 0), 0).toString();
+    return items.reduce((sum, item) => sum + (parseInt(item.quantity) || 0), 0).toString();
   }
 }
 
